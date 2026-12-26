@@ -2,6 +2,19 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v3.00 (25/12/2026)
+
+Thêm
+- Mô hình phá vùng Á (vàng, USDJPY) và vùng nhiễu (NAS100).
+- `InpPair = AUTO`: bot tự chọn mô hình theo mã. Mã chưa kiểm chứng chỉ chạy ảo (`InpTestedOnly`).
+- `InpMaxCostR`: bỏ lệnh khi spread quá lớn so với khoảng SL.
+
+Sửa
+- Ngày lễ Mỹ đóng cửa sớm không còn giữ lệnh qua đêm.
+
+Kết quả mô phỏng 2010-2026
+- Bộ 4 biểu đồ: 8,5 lệnh mỗi tuần, 99,5% số ngày có lệnh, 45R mỗi năm, sụt lớn nhất 30R.
+
 ## v2.00 (24/12/2026)
 
 Thêm
