@@ -1,0 +1,12 @@
+from kelport28 import *
+a_=a[(a.tin>='2010-12-01')]
+O={}
+SETS={'6 biểu đồ (bản 5.00)':K[:6],'7 biểu đồ (+ USDJPY chốt)':K[:7],'8 biểu đồ (+ USDJPY, EURJPY chốt)':K[:8],'9 biểu đồ':K}
+for cap0 in (100000,10000,2500):
+    print('##',cap0)
+    for nm,L in SETS.items(): O[cap0,nm]=summ(nm,lambda s,e:run2(1.,cap0,s,e,grow=False,models=L),st=pd.date_range('2011-01-01','2025-10-01',freq='MS'))
+print('## lợi thế một nửa, 100k')
+for nm,L in SETS.items(): O['half',nm]=summ(nm,lambda s,e:run2(1.,100000,s,e,grow=False,models=L,edge=.5),st=pd.date_range('2011-01-01','2025-10-01',freq='MS'))
+print('## 2023 tới nay, 100k')
+for nm,L in SETS.items(): z=run2(1.,100000,'2023-01-01','2026-10-09',grow=False,models=L);O['23',nm]=z;print(nm,{k:(round(v,3) if not isinstance(v,dict) else v) for k,v in z.items() if k in('ret','dd','n','rk','pm')})
+pickle.dump(O,open(P_+'kel8.pkl','wb'))

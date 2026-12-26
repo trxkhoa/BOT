@@ -2,6 +2,28 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v5.10 (27/12/2026)
+
+Thêm
+- Mô hình `PAIR_FIX`, giờ chốt tỷ giá Tokyo, khung M1. Ngày 10, 15, 20, 25, 30 (lùi về trước khi trùng ngày nghỉ Nhật): mua USDJPY từ 0:00 đến 9:55, bán USDJPY, EURJPY, GBPJPY từ 9:55 đến 15:00 giờ Tokyo.
+- Input `InpFixDays`, `InpFixBuy`, `InpFixSell`, `InpFixBuySL`, `InpFixSellSL`, `InpFixEnd`.
+- Lịch ngày nghỉ của Nhật tính ngay trong bot, khớp thư viện `holidays` cho 2007-2030.
+- `PAIR_AUTO` chọn `PAIR_FIX` cho EURJPY và GBPJPY.
+
+Kết quả mô phỏng 12/2007 đến 10/2026
+- USDJPY 2.073 lệnh, +0,19R; EURJPY 1.104 lệnh, +0,13R; GBPJPY 1.091 lệnh, +0,11R.
+- Cùng cách vào lệnh nhưng dời lịch 1-4 ngày hoặc chạy vào ngày thường: từ -0,09R đến +0,07R.
+- Thêm USDJPY giờ chốt: 97R lên 115R mỗi năm, sụt lớn nhất 47R còn 44R.
+- Năm 2026 đang lỗ: USDJPY -15R, EURJPY -3R, GBPJPY -4R. USDJPY từ 2023 chỉ còn +0,07R mỗi lệnh.
+- Lệnh bán khớp trễ một phút thì mất khoảng một phần ba lợi thế.
+
+Đã thử và loại
+- 3.366 cách vào lệnh trên mỗi cặp: EURUSD, GBPUSD, AUDUSD, USDCAD, USDCHF, EURGBP, CHFJPY không hơn giá ngẫu nhiên sau phí.
+- Lọc theo sức mạnh đồng tiền, ICT 10h trên 11 cặp, theo xu hướng nhiều ngày, bán EURUSD buổi sáng châu Âu.
+
+Tương thích
+- Sáu biểu đồ của v5.00 cho nhật ký giống hệt.
+
 ## v5.00 (27/12/2026)
 
 Thêm

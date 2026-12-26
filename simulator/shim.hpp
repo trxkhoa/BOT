@@ -45,6 +45,7 @@ template<class A,class B> double MathMax(A a,B b){return a>b?(double)a:(double)b
 inline double MathSqrt(double a){return sqrt(a);} inline double MathAbs(double a){return fabs(a);} inline double MathFloor(double a){return floor(a);} inline double MathRound(double a){return round(a);}
 inline double NormalizeDouble(double v,int d){double p=pow(10,d);return round(v*p)/p;}
 struct MqlRates{datetime time;double open,high,low,close;long tick_volume;int spread;long real_volume;};
+inline int StringLen(const string&a){return (int)a.s.size();}
 inline bool StringToUpper(string&a){for(auto&c:a.s)c=toupper(c);return true;}
 inline int StringFind(const string&a,const string&b,int s=0){size_t p=a.s.find(b.s,s);return p==std::string::npos?-1:(int)p;}
 enum ENUM_TIMEFRAMES{PERIOD_M1=1,PERIOD_M3=3,PERIOD_M5=5,PERIOD_M15=15,PERIOD_H1=16385};

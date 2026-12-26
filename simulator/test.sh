@@ -17,6 +17,9 @@ OPT="bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=0 InpDailyLossPct=0 InpMaxLot=50
 ./bot out/sample_m1.csv sym=NAS100 InpPair=9 contract=1 out=out/pre_restart restart=997 live=1 InpServerTZ=1 $OPT
 ./bot out/sample.csv sym=XAUUSD out=out/kelly bp=0.5 slipbp=0.5 bal=100000 InpDailyLossPct=0   # Kelly mặc định
 ./bot out/sample_m1.csv sym=NAS100 InpPair=9 contract=1 out=out/kelly0 bp=9 slipbp=5 bal=100000 InpMaxCostR=9 InpKellyN0=20 InpDailyLossPct=0   # phí quá cao, lợi thế phải về 0
+./bot out/sample_m1.csv sym=USDJPY InpPair=10 contract=1 out=out/fix $OPT
+./bot out/sample_m1.csv sym=USDJPY InpPair=10 contract=1 out=out/fix_restart restart=997 live=1 InpServerTZ=1 $OPT
+./bot out/sample_m1.csv sym=EURJPY contract=1 out=out/fix_ej $OPT
 ok() { echo "ĐẠT  $1"; }; bad() { echo "LỖI  $1"; exit 1; }
 n() { grep -c "$2" "$1" || true; }
 [ "$(n out/xau.csv '^KETQUA')" -gt 100 ] && ok "có lệnh phá vùng Á" || bad "không có lệnh phá vùng Á"
@@ -32,3 +35,8 @@ a=$(grep '^KETQUA' out/pre.csv | cut -d';' -f2-5 | sort | md5sum); b=$(grep '^KE
 [ "$a" = "$b" ] && ok "khung M1: tắt mở giữa chừng cho cùng kết quả" || bad "khung M1: tắt mở làm đổi kết quả"
 awk -F';' '/^PHANTICH/ && $6=="VAOLENH" && $28+0>510 {x=1} END{exit x}' out/kelly.csv && ok "Kelly không vượt trần 0,5% vốn" || bad "Kelly vượt trần"
 [ "$(n out/kelly0.csv 'Kelly = 0')" -gt 0 ] && ok "hết lợi thế thì chuyển sang lệnh ảo" || bad "hết lợi thế mà vẫn vào lệnh thật"
+[ "$(n out/fix.csv ';THAT;')" -gt 60 ] && ok "có lệnh giờ chốt Tokyo" || bad "không có lệnh giờ chốt Tokyo"
+awk -F';' '/^PHANTICH/ {split($2,a,"_"); h=a[2]; if(h!="00:00-M" && h!="09:55-B") x=1} END{exit x}' out/fix.csv && ok "giờ chốt Tokyo: chỉ mua lúc 0:00, bán lúc 9:55" || bad "vào lệnh sai giờ Tokyo"
+[ "$(grep '^PHANTICH' out/fix_ej.csv | grep -c -- '-M;')" -eq 0 ] && [ "$(n out/fix_ej.csv ';THAT;')" -gt 30 ] && ok "EURJPY tự chọn mô hình giờ chốt và chỉ bán" || bad "EURJPY sai mô hình"
+a=$(grep '^KETQUA' out/fix.csv | cut -d';' -f2-5 | sort | md5sum); b=$(grep '^KETQUA' out/fix_restart.csv | cut -d';' -f2-5 | sort | md5sum)
+[ "$a" = "$b" ] && ok "giờ chốt Tokyo: tắt mở giữa chừng cho cùng kết quả" || bad "giờ chốt Tokyo: tắt mở làm đổi kết quả"

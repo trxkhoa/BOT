@@ -10,6 +10,10 @@
 //|    lần, giá ra khỏi biên dao động thường ngày thì vào theo chiều. |
 //|  - TRƯỚC GIỜ MỞ CỬA (NAS100): vùng 8:30-9:30, sau 9:30 nến M1     |
 //|    đóng ngoài vùng thì vào theo chiều phá, SL ở phía đối diện.    |
+//|  - GIỜ CHỐT TOKYO (USDJPY, EURJPY, GBPJPY): ngày 10, 15, 20, 25,  |
+//|    30 công ty Nhật mua USD để trả tiền hàng, giá bị đẩy lên tới   |
+//|    lúc ngân hàng chốt tỷ giá 9:55 rồi lùi lại. Bot mua USDJPY từ  |
+//|    0:00 tới 9:55, bán cả ba cặp từ 9:55 tới 15:00 (giờ Tokyo).    |
 //|  - ICT 10H (SP500, NAS100): quét đỉnh/đáy ngày hoặc tuần trước -> |
 //|    phá cấu trúc kèm FVG (M3) trong 10:00-11:00 -> TP 2R.          |
 //|  - CRT + ABS (NAS100): nến H1 quét đỉnh/đáy phiên trước rồi đóng  |
@@ -27,8 +31,8 @@
 //|  được chấm lại khi có kết quả. EA đọc lại nhật ký khi khởi động.  |
 //+------------------------------------------------------------------+
 #property copyright "TTFM MemoryBot"
-#property version   "5.00"
-#property description "Pha vung A, vung nhieu, pha vung truoc gio mo cua (NAS100), ICT 10h, CRT+ABS, Fractal, von theo Kelly, nhat ky bang van ban"
+#property version   "5.10"
+#property description "Pha vung A, vung nhieu, truoc gio mo cua (NAS100), gio chot Tokyo (USDJPY, EURJPY, GBPJPY), ICT 10h, CRT+ABS, Fractal, von theo Kelly, nhat ky bang van ban"
 
 #include <Trade/Trade.mqh>
 
@@ -44,7 +48,8 @@ enum ENUM_TT_PAIR
    PAIR_NOISE=6,    // Vung nhieu phien My, khung M3 (NAS100)
    PAIR_AUTO=7,     // Tu chon theo ma giao dich
    PAIR_CRT_ABS=8,  // CRT + hap thu khoi luong, khung M3 (NAS100, chay ao)
-   PAIR_PREOPEN=9   // Pha vung truoc gio mo cua My, khung M1 (NAS100)
+   PAIR_PREOPEN=9,  // Pha vung truoc gio mo cua My, khung M1 (NAS100)
+   PAIR_FIX=10      // Gio chot ty gia Tokyo, khung M1 (USDJPY, EURJPY, GBPJPY)
   };
 enum ENUM_TT_SIZE
   {
@@ -176,7 +181,15 @@ input ENUM_TT_D1    InpGoldD1       = D1_SKIP;       // Vang: xu ly cu pha vung 
 input double        InpAbsVol       = 1.5;           // Hap thu: khoi luong M15 toi thieu (x trung binh 20 nen)
 input bool          InpCrtReal      = false;         // Mo hinh CRT+ABS duoc vao lenh that (mac dinh chi chay ao)
 
-input group "=== 11. KHAC ==="
+input group "=== 11. GIO CHOT TOKYO (USDJPY, EURJPY, GBPJPY) ==="
+input string        InpFixDays      = "10,15,20,25,30"; // Ngay trong thang; trung ngay nghi Nhat thi lui ve ngay lam viec truoc
+input bool          InpFixBuy       = true;          // Mua tu 0:00 toi 9:55 gio Tokyo (chi USDJPY)
+input bool          InpFixSell      = true;          // Ban tu 9:55 toi InpFixEnd gio Tokyo
+input double        InpFixBuySL     = 0.30;          // SL lenh mua (x bien do ngay trung binh 14 phien)
+input double        InpFixSellSL    = 0.20;          // SL lenh ban (x bien do ngay trung binh 14 phien)
+input string        InpFixEnd       = "15:00";       // Dong lenh ban luc nay (gio Tokyo)
+
+input group "=== 12. KHAC ==="
 input long          InpMagic        = 26122401;      // Magic number goc (bot tu cong them theo mo hinh)
 input int           InpSlippage     = 30;            // Truot gia toi da (points)
 input bool          InpShowPanel    = true;          // Hien bang trang thai
@@ -441,6 +454,12 @@ double            g_pmNL=0;
 int               g_pmA=510;
 int               g_pmZ=570;
 int               g_pmLast=660;
+//--- trạng thái giờ chốt Tokyo
+int               g_fxEnd=900;
+long              g_fxBuy=0;         // ngày Tokyo đã xử lý xong lệnh mua, lệnh bán
+long              g_fxSell=0;
+long              g_fxDay=-1;        // kết quả tra lịch của ngày gần nhất
+int               g_fxNum=0;
 //--- CRT + ABS
 SCrt              g_cD1,g_cH4,g_cH1;
 double            g_ssPH=0;          // đỉnh, đáy phiên trước
@@ -506,13 +525,14 @@ datetime ToNY(datetime s)
   }
 
 int  MinuteOfDay(datetime t) { return((int)(((long)t%86400)/60)); }
+datetime ToJST(datetime s)   { return((datetime)((long)ServerToUTC(s)+9*3600)); }   // Nhật không đổi giờ mùa hè
 
 // Ngày giao dịch bắt đầu 18:00 New York
 long DayKey(datetime ny)  { return(((long)ny+6*3600)/86400); }
 long WeekKey(datetime ny) { return((DayKey(ny)+3)/7); }
 
 // Mô hình trong ngày: vào theo giá thị trường, đóng hết trước 16:00 New York
-bool IsDayPair() { return(g_pair==PAIR_ICT_10H || g_pair==PAIR_ASIA || g_pair==PAIR_NOISE || g_pair==PAIR_CRT_ABS || g_pair==PAIR_PREOPEN); }
+bool IsDayPair() { return(g_pair==PAIR_ICT_10H || g_pair==PAIR_ASIA || g_pair==PAIR_NOISE || g_pair==PAIR_CRT_ABS || g_pair==PAIR_PREOPEN || g_pair==PAIR_FIX); }
 
 // Số phút tính từ lúc mở phiên 18:00 New York
 int  Rel(int m) { return((m-1080+1440)%1440); }
@@ -614,6 +634,7 @@ string PairName()
    if(g_pair==PAIR_NOISE)   return("VUNGNHIEU");
    if(g_pair==PAIR_CRT_ABS) return("CRTABS");
    if(g_pair==PAIR_PREOPEN) return("TRUOCMOCUA");
+   if(g_pair==PAIR_FIX)     return("CHOTTOKYO");
    return("M15-M1");
   }
 
@@ -636,6 +657,8 @@ string Signature(SSetup &s)
       return("CRTABS|"+(s.dir>0?"MUA":"BAN")+"|"+s.session+"|"+(s.c2o>=2.5?"KLCAO":"KLVUA")+"|"+s.ctx);
    if(s.type==14)
       return("TRUOCMOCUA|"+(s.dir>0?"MUA":"BAN")+"|"+(MinuteOfDay(s.nyCreated)<=576?"SOM":"MUON")+"|"+(s.discount?"PHADEM":"TRONGDEM"));
+   if(s.type==15)
+      return("CHOTTOKYO|"+(s.dir>0?"MUA":"BAN")+"|NGAY"+IntegerToString(s.score));
    string b="BIAS0";
    if(s.bias==s.dir)  b="THUAN";
    if(s.bias==-s.dir) b="NGUOC";
@@ -1074,6 +1097,7 @@ bool IsGoldYen() { return(NameHas("XAU,GOLD,USDJPY")); }
 bool IsTested()
   {
    if(g_pair==PAIR_ASIA)  return(IsGoldYen());
+   if(g_pair==PAIR_FIX)   return(NameHas("USDJPY,EURJPY,GBPJPY"));
    if(g_pair==PAIR_NOISE || g_pair==PAIR_CRT_ABS || g_pair==PAIR_PREOPEN) return(IsNas());
    return(IsUSIndex());
   }
@@ -1220,7 +1244,7 @@ bool MarketEntry(SSetup &s) { return(s.type>=10 || InpEntry==ENTRY_MARKET); }
 
 bool IsDayExit(datetime ny)
   {
-   if(!IsDayPair()) return(false);
+   if(!IsDayPair() || g_pair==PAIR_FIX) return(false);     // giờ chốt Tokyo có giờ đóng riêng
    int m=MinuteOfDay(ny);
    return(m>=g_dayOut && m<1080);
   }
@@ -1228,7 +1252,7 @@ bool IsDayExit(datetime ny)
 // Ngày lễ Mỹ đóng cửa sớm: không có giá lúc 15:55 nên lệnh còn treo; đóng ở giá đầu tiên của phiên sau
 bool OldSession()
   {
-   if(!IsDayPair()) return(false);
+   if(!IsDayPair() || g_pair==PAIR_FIX) return(false);
    long dk=DayKey(ToNY(TimeCurrent()));
    for(int i=0;i<g_nSet;i++)
       if(g_set[i].state==ST_OPEN && DayKey(ToNY(g_set[i].tOpen))!=dk) return(true);
@@ -1241,7 +1265,7 @@ string DayFilters(SSetup &s)
    if(s.risk>0 && InpMaxCostR>0 && SpreadNow()>InpMaxCostR*s.risk) return("spread quá lớn so với SL");
    int left=SessionLeft();
    if(left==-1) return("sàn đang đóng cửa theo lịch phiên");
-   if(InpSessionExit && left>=0 && left<1800) return("sàn sắp đóng cửa sớm");
+   if(InpSessionExit && g_pair!=PAIR_FIX && left>=0 && left<1800) return("sàn sắp đóng cửa sớm");
    return(CheckFilters(s));
   }
 
@@ -1253,6 +1277,7 @@ void DayModelReset()
    g_nzOpen=0; g_nzPc=0; g_nzLast=0; g_nzSum=0; g_nzTn=0; g_nzDone=false;
    g_nzMark=0; g_nzClose=0; g_nzUp=0; g_nzDn=0; g_nzTwap=0;
    g_pmH=0; g_pmL=0; g_pmN=0; g_pmArm=false; g_pmUsed=false; g_pmNH=0; g_pmNL=0;
+   g_fxBuy=0; g_fxSell=0; g_fxDay=-1; g_fxNum=0;
    CrtResetAll();
   }
 
@@ -1654,6 +1679,152 @@ void PreFeed(SBar &b,datetime nyEnd)
    DayDecide(s,why);
   }
 
+//+------------------------------------------------------------------+
+//| MÔ HÌNH GIỜ CHỐT TỶ GIÁ TOKYO (USDJPY, EURJPY, GBPJPY, khung M1) |
+//|  Ngân hàng Nhật chốt tỷ giá trong ngày lúc 9:55. Các ngày chia    |
+//|  hết cho 5 (gotobi) là hạn thanh toán, nhu cầu mua USD dồn vào    |
+//|  trước giờ chốt và hết sau đó.                                    |
+//+------------------------------------------------------------------+
+int WeekDay(int y,int m,int d)
+  {
+   MqlDateTime x;
+   TimeToStruct((datetime)0,x);
+   x.year=y; x.mon=m; x.day=d; x.hour=0; x.min=0; x.sec=0;
+   datetime t=StructToTime(x);
+   TimeToStruct(t,x);
+   return(x.day_of_week);
+  }
+
+int NthMonday(int y,int m,int n) { return(1+(8-WeekDay(y,m,1))%7+7*(n-1)); }
+
+// Ngày lễ chính của Nhật, chưa tính nghỉ bù (luật 2007-2099)
+bool JpFeast(int y,int m,int d)
+  {
+   if(m==1)  return(d==1 || d==NthMonday(y,1,2));
+   if(m==2)  return(d==11 || (y>=2020 && d==23));
+   if(m==3)  return(d==(int)MathFloor(20.8431+0.242194*(y-1980)-MathFloor((y-1980)/4.0)));       // xuân phân
+   if(m==4)  return(d==29 || (y==2019 && d==30));
+   if(m==5)  return(d==3 || d==4 || d==5 || (y==2019 && (d==1 || d==2)));
+   if(m==7)  return(y==2020?(d==23 || d==24):(y==2021?(d==22 || d==23):d==NthMonday(y,7,3)));
+   if(m==8)  return(y>=2016 && d==(y==2020?10:(y==2021?8:11)));
+   if(m==9)  return(d==NthMonday(y,9,3) || d==(int)MathFloor(23.2488+0.242194*(y-1980)-MathFloor((y-1980)/4.0)));   // thu phân
+   if(m==10) return((y==2019 && d==22) || (y!=2020 && y!=2021 && d==NthMonday(y,10,2)));
+   if(m==11) return(d==3 || d==23);
+   if(m==12) return(y<=2018 && d==23);
+   return(false);
+  }
+
+// Ngân hàng Nhật nghỉ: cuối tuần, ngày lễ, nghỉ bù, 31/12 tới 3/1
+bool JpClosed(long day)
+  {
+   MqlDateTime x;
+   TimeToStruct((datetime)(day*86400),x);
+   if(x.day_of_week==0 || x.day_of_week==6) return(true);
+   if((x.mon==1 && x.day<=3) || (x.mon==12 && x.day==31)) return(true);
+   if(JpFeast(x.year,x.mon,x.day)) return(true);
+   // lễ rơi vào Chủ nhật thì nghỉ bù vào ngày thường kế tiếp
+   MqlDateTime p;
+   for(int k=1;k<=x.day_of_week;k++)
+     {
+      TimeToStruct((datetime)((day-k)*86400),p);
+      if(!JpFeast(p.year,p.mon,p.day)) break;
+      if(p.day_of_week==0) return(true);
+     }
+   // ngày kẹp giữa hai ngày lễ cũng được nghỉ
+   MqlDateTime q;
+   TimeToStruct((datetime)((day-1)*86400),p);
+   TimeToStruct((datetime)((day+1)*86400),q);
+   return(JpFeast(p.year,p.mon,p.day) && JpFeast(q.year,q.mon,q.day));
+  }
+
+// Hôm nay có phải ngày thanh toán không; trả về số ngày gốc (10, 15, ...), 0 = không phải
+int FixDay(long day)
+  {
+   if(day==g_fxDay) return(g_fxNum);
+   g_fxDay=day; g_fxNum=0;
+   if(JpClosed(day)) return(0);
+   string k[];
+   int c=StringSplit(InpFixDays,',',k);
+   // các ngày nghỉ ngay sau hôm nay được dồn về hôm nay
+   for(long d=day;d<day+12;d++)
+     {
+      if(d>day && !JpClosed(d)) break;
+      MqlDateTime x,y;
+      TimeToStruct((datetime)(d*86400),x);
+      TimeToStruct((datetime)((d+1)*86400),y);
+      for(int i=0;i<c;i++)
+        {
+         int n=(int)StringToInteger(k[i]);
+         if(x.day==n || (y.mon!=x.mon && n>x.day)) g_fxNum=n;       // tháng 2 không có ngày 30: lấy ngày cuối tháng
+        }
+     }
+   return(g_fxNum);
+  }
+
+// Giờ phải đóng của lệnh mở lúc t0 (giờ Tokyo)
+bool FixOver(int dir,datetime t0,datetime now)
+  {
+   long a=(long)ToJST(t0), b=(long)ToJST(now);
+   return(b>=(a/86400)*86400+(dir>0?595:g_fxEnd)*60);
+  }
+
+bool FixKnown(datetime jst,int dir)
+  {
+   string pre=_Symbol+"-"+PairName()+"-"+TimeToString(jst,TIME_DATE);
+   for(int i=g_nKnown-1;i>=0 && i>g_nKnown-50;i--)
+      if(StringFind(g_known[i],pre)==0 && StringFind(g_known[i],dir>0?"-M":"-B",StringLen(pre))>0) return(true);
+   return(false);
+  }
+
+void FixSignal(int d,datetime jst,int num)
+  {
+   if((InpDirection==DIR_LONG && d<0) || (InpDirection==DIR_SHORT && d>0) || FixKnown(jst,d)) return;
+   double atr=DayATR();
+   double bid=SymbolInfoDouble(_Symbol,SYMBOL_BID);
+   SSetup s;
+   DaySetup(s,d,15,ToNY(TimeCurrent()));
+   s.id=_Symbol+"-"+PairName()+"-"+TimeToString(jst,TIME_DATE|TIME_MINUTES)+(d>0?"-M":"-B");     // mã theo ngày Tokyo
+   StringReplace(s.id," ","_");
+   s.score=num;                                 // ngày thanh toán gốc
+   s.c1h=g_ssH; s.c1l=g_ssL;                    // đỉnh, đáy phiên tới lúc này
+   s.c2h=atr; s.c2c=bid; s.refClose=bid; s.cisd=bid; s.swing=bid;
+   s.ctx=D1Tag(d);
+   s.htfName="giờ chốt Tokyo";
+   PlanLevels(s);
+   string why="";
+   if(atr<=0)              { s.risk=0; why="chưa đủ 14 phiên để biết biên độ ngày"; }
+   else if(NewsBlocked())  why="trúng lúc tin mạnh";
+   DayDecide(s,why);
+  }
+
+void FixTick()
+  {
+   // tới giờ thì đóng, kể cả lệnh nhận lại sau khi khởi động
+   for(int i=0;i<g_nSet;i++)
+      if(g_set[i].state==ST_OPEN && FixOver(g_set[i].dir,g_set[i].tOpen,TimeCurrent()))
+        { CloseAll(g_set[i].dir>0?"tới giờ chốt Tokyo":"hết giờ giữ"); ManageOpen(); break; }
+   datetime jst=ToJST(TimeCurrent());
+   long day=(long)jst/86400;
+   int m=MinuteOfDay(jst);
+   bool buy=(m<10 && g_fxBuy!=day && InpFixBuy && NameHas("USDJPY"));
+   bool sell=(m>=595 && m<597 && g_fxSell!=day && InpFixSell);   // quá 2 phút sau giờ chốt thì lỡ, không đuổi
+   if(!buy && !sell) return;
+   int num=FixDay(day);
+   if(num==0) { if(buy) g_fxBuy=day; else g_fxSell=day; return; }
+   if(buy)
+     {
+      MqlDateTime x;
+      TimeToStruct(jst,x);
+      g_fxBuy=day;
+      if(x.mon==12 && x.day==25) return;        // đêm Giáng sinh sàn đóng cửa sớm, không giữ lệnh qua
+      FixSignal(1,jst,num);
+      return;
+     }
+   if(CountOpen()>0) return;                    // lệnh mua chưa đóng xong: đợi tick sau
+   g_fxSell=day;
+   FixSignal(-1,jst,num);
+  }
+
 string TextStop(int type)
   {
    if(type==12 && InpNoiseTrail>0) return(" Khi lãi "+DoubleToString(InpNoiseTrail,1)+"R, SL về entry rồi chạy theo sau giá "+DoubleToString(InpNoiseTrail,1)+"R.");
@@ -1666,7 +1837,7 @@ string TextDay(SSetup &s,string decision,int n,int w,double avg,string last)
    string t="";
    t+="==================================================================\r\n";
    t+="PHÂN TÍCH "+s.id+"\r\n";
-   t+="Giờ server "+TStr(TimeCurrent())+" | New York "+TStr(ToNY(TimeCurrent()))+" | mô hình "+(s.type==11?"phá vùng Á":(s.type==12?"vùng nhiễu":(s.type==14?"phá vùng trước giờ mở cửa":"CRT + ABS")))+"\r\n";
+   t+="Giờ server "+TStr(TimeCurrent())+" | New York "+TStr(ToNY(TimeCurrent()))+" | mô hình "+(s.type==11?"phá vùng Á":(s.type==12?"vùng nhiễu":(s.type==14?"phá vùng trước giờ mở cửa":(s.type==15?"giờ chốt Tokyo":"CRT + ABS"))))+"\r\n";
    if(s.type==11)
      {
       double wd=s.c1h-s.c1l;
@@ -1680,6 +1851,13 @@ string TextDay(SSetup &s,string decision,int n,int w,double avg,string last)
       t+="1. VÙNG TRƯỚC GIỜ MỞ CỬA ("+InpPreRange+" NY): đỉnh "+P(s.c1h)+", đáy "+P(s.c1l)+", rộng "+P(wd)+(s.c2h>0?" = "+DoubleToString(100.0*wd/s.c2h,0)+"% biên độ ngày trung bình":"")+".\r\n";
       t+="2. CÚ PHÁ: nến M1 đóng "+P(s.c2c)+(s.dir>0?", trên đỉnh ":", dưới đáy ")+P(s.cisd)+" lúc "+TStr(s.nyCreated)+" (NY). "+(s.dir>0?"Đỉnh":"Đáy")+" cả đêm "+P(s.c2o)+(s.discount?" cũng đã bị phá":" chưa bị phá")+".\r\n";
       t+="3. LẬP LUẬN: tiền vào lúc 9:30 đẩy giá rời vùng tích lũy và NAS100 thường đi tiếp theo chiều đó. Đo 2010-2026: thắng khoảng 4 trên 10 lần, lần thắng lớn hơn lần thua. Vùng rộng trên "+DoubleToString(100.0*InpPreMaxADR,0)+"% biên độ ngày thì bỏ vì nhóm đó lỗ.\r\n";
+     }
+   else if(s.type==15)
+     {
+      t+="1. LỊCH: giờ Tokyo "+TStr(ToJST(TimeCurrent()))+", ngày thanh toán "+IntegerToString(s.score)+" của các công ty Nhật"+". Ngân hàng chốt tỷ giá lúc 9:55.\r\n";
+      t+="2. GIÁ: "+P(s.c2c)+"; phiên này có đỉnh "+P(s.c1h)+", đáy "+P(s.c1l)+"; biên độ ngày trung bình "+P(s.c2h)+".\r\n";
+      t+=(s.dir>0?"3. LẬP LUẬN: nhu cầu mua USD để trả tiền hàng dồn vào trước 9:55 nên USDJPY thường lên từ đêm trước. Đo 2007-2026: thắng khoảng 54%, ngày thường không có hiện tượng này.\r\n"
+                 :"3. LẬP LUẬN: nhu cầu mua USD hết sau giờ chốt nên giá thường lùi lại trong buổi sáng Tokyo. Đo 2007-2026: thắng khoảng một nửa nhưng lần thắng lớn hơn lần thua; ngày thường không có hiện tượng này.\r\n");
      }
    else if(s.type==13)
      {
@@ -1696,13 +1874,13 @@ string TextDay(SSetup &s,string decision,int n,int w,double avg,string last)
      }
    t+="4. BIAS D1 (chỉ tham khảo, không dùng để lọc): "+BiasName(s.bias)+", "+s.biasRule+".\r\n";
    t+="5. "+CrtText(s.dir)+(s.type==11 && NameHas("XAU,GOLD")?". Vàng chỉ bị lọc khi cú phá ngược nến D1 đã đóng phá vùng":"")+".\r\n";
-   t+="6. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+(s.tp>0?P(s.tp):"không đặt")+(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+InpDayExit+" New York"+(s.type==12?", hoặc sớm hơn nếu giá quay lại trong vùng ở mốc 30 phút":"")+"."+TextStop(s.type)+"\r\n";
+   t+="6. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+(s.tp>0?P(s.tp):"không đặt")+(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+(s.type==15?(s.dir>0?"9:55":InpFixEnd)+" giờ Tokyo":InpDayExit+" New York")+(s.type==12?", hoặc sớm hơn nếu giá quay lại trong vùng ở mốc 30 phút":"")+"."+TextStop(s.type)+"\r\n";
    if(n>0)
       t+="7. NHỚ LẠI: "+IntegerToString(n)+" lần phân tích giống ("+Signature(s)+"), thắng "+DoubleToString(100.0*w/n,0)+"%, trung bình "+DoubleToString(avg,2)+"R. Gần nhất: "+last+".\r\n";
    else
       t+="7. NHỚ LẠI: chưa có lần nào giống ("+Signature(s)+").\r\n";
    t+=TextKelly();
-   t+="8. SAI KHI: giá "+(s.dir>0?"xuống ":"lên ")+P(s.sl)+(s.type==11 || s.type==14?" (phía đối diện của vùng)":(s.type==13?" (điểm quét xa nhất)":""))+".\r\n";
+   t+="8. SAI KHI: giá "+(s.dir>0?"xuống ":"lên ")+P(s.sl)+(s.type==11 || s.type==14?" (phía đối diện của vùng)":(s.type==13?" (điểm quét xa nhất)":(s.type==15?" ("+DoubleToString(100.0*(s.dir>0?InpFixBuySL:InpFixSellSL),0)+"% biên độ ngày trung bình)":"")))+".\r\n";
    t+="QUYẾT ĐỊNH: "+decision+"\r\n";
    return(t);
   }
@@ -1793,6 +1971,7 @@ string TextReview(SSetup &s,bool real,double R,double exitPrice,string how,doubl
       else if(mfe<0.3 && s.type==11) note="phá giả: giá quay lại vùng gần như ngay -> so độ rộng vùng và giờ phá với các lần trước trong bộ nhớ";
       else if(mfe<0.3 && s.type==12) note="ra khỏi vùng nhiễu nhưng không đi tiếp -> so giờ vào và khoảng trống mở cửa với các lần trước trong bộ nhớ";
       else if(mfe<0.3 && s.type==14) note="phá giả ngay sau giờ mở cửa -> so độ rộng vùng và việc phá đỉnh/đáy cả đêm với các lần trước trong bộ nhớ";
+      else if(mfe<0.3 && s.type==15) note="dòng tiền thanh toán không đẩy giá như mọi khi -> so ngày trong tháng và tin Nhật hôm đó với các lần trước trong bộ nhớ";
       else if(mfe<0.3 && s.type==13) note="cú quét không quay đầu: hấp thụ không giữ được giá -> so khối lượng và phiên với các lần trước trong bộ nhớ";
       else if(mfe<0.3)  note="sai gần như ngay lập tức -> cú quét không phải swing thật, xem lại bias và mức thanh khoản";
       else              note="đi đúng hướng một đoạn nhưng không đủ lực -> xem lại vị trí giá và mức cản phía trước";
@@ -1964,6 +2143,12 @@ bool EdgePrior(double &mu,double &m2,double &co)
      }
    if(g_pair==PAIR_NOISE && IsNas())   { mu=0.065; m2=0.90; co=0.9; return(true); }
    if(g_pair==PAIR_PREOPEN && IsNas()) { mu=0.060; m2=3.35; co=0.7; return(true); }
+   if(g_pair==PAIR_FIX)
+     {
+      if(NameHas("USDJPY")) { mu=0.065; m2=1.63; co=0.9; return(true); }
+      if(NameHas("EURJPY")) { mu=0.063; m2=1.55; co=0.6; return(true); }
+      if(NameHas("GBPJPY")) { mu=0.055; m2=1.47; co=0.5; return(true); }
+     }
    if(g_pair==PAIR_ICT_10H && IsNas()) { mu=0.070; m2=1.45; co=0.8; return(true); }
    if(g_pair==PAIR_ICT_10H && IsUSIndex()) { mu=0.105; m2=1.56; co=0.9; return(true); }
    if(g_pair==PAIR_CRT_ABS && IsNas()) { mu=0.050; m2=5.50; co=0.7; return(true); }
@@ -2035,7 +2220,7 @@ double OpenRiskPct()
       ulong tk=PositionGetTicket(i);
       if(tk==0) continue;
       long mg=PositionGetInteger(POSITION_MAGIC);
-      if(mg<InpMagic || mg>=InpMagic+500) continue;
+      if(mg<InpMagic || mg>=InpMagic+600) continue;
       double sl=PositionGetDouble(POSITION_SL);
       if(sl<=0) continue;
       double pl=0;
@@ -2168,6 +2353,7 @@ void PlanLevels(SSetup &s)
      }
    s.sl=(s.dir>0?s.swing-buf:s.swing+buf+sp);
    if(s.type==12) s.sl=s.entry-s.dir*InpNoiseSL*DayATR();
+   if(s.type==15) s.sl=s.entry-s.dir*(s.dir>0?InpFixBuySL:InpFixSellSL)*DayATR();
    s.entry=NormalizeDouble(s.entry,_Digits);
    s.sl=NormalizeDouble(s.sl,_Digits);
    s.risk=(s.dir>0?s.entry-s.sl:s.sl-s.entry);
@@ -2437,12 +2623,12 @@ void UpdateShadow(int i,SBar &b)
    if(b.t<g_set[i].shOpen) return;
    int d=g_set[i].dir;
    double sp=SpreadNow();
-   if(g_set[i].type>=10 && st==SH_OPEN && DayKey(b.ny)!=DayKey(ToNY(g_set[i].shOpen)))
+   if(g_set[i].type>=10 && st==SH_OPEN && (g_set[i].type==15?FixOver(d,g_set[i].shOpen,b.t):DayKey(b.ny)!=DayKey(ToNY(g_set[i].shOpen))))
      {
       double r0=MathAbs(g_set[i].shEntry-g_set[i].shSL);
       double p0=(d>0?b.o:b.o+sp);
       g_set[i].shState=SH_DONE;
-      if(r0>0) Finish(i,false,d*(p0-g_set[i].shEntry)/r0,g_set[i].shEntry,p0,g_set[i].shOpen,"sang phiên mới",g_set[i].shMfe,g_set[i].shMae);
+      if(r0>0) Finish(i,false,d*(p0-g_set[i].shEntry)/r0,g_set[i].shEntry,p0,g_set[i].shOpen,g_set[i].type==15?(d>0?"tới giờ chốt Tokyo":"hết giờ giữ"):"sang phiên mới",g_set[i].shMfe,g_set[i].shMae);
       return;
      }
    double hi=(d>0?b.h:b.h+sp);
@@ -2612,7 +2798,7 @@ void DrawSetup(SSetup &s)
   {
    if(!InpDrawLevels || (bool)MQLInfoInteger(MQL_OPTIMIZATION)) return;
    HLine("CISD",s.cisd,clrDodgerBlue);
-   HLine("SWING",s.type==12?s.sl:s.swing,clrTomato);
+   HLine("SWING",s.type==12 || s.type==15?s.sl:s.swing,clrTomato);
    if(s.tp>0) HLine("TP",s.tp,clrMediumSeaGreen);
   }
 
@@ -2629,6 +2815,12 @@ void UpdatePanel()
       t+="Vung nhieu: "+P(g_nzDn)+" - "+P(g_nzUp)+" (moc "+TStr(g_nzMark)+" NY)"+(g_nzDone?" | hom nay da co tin hieu":"")+"\n";
    if(g_pair==PAIR_PREOPEN)
       t+="Vung truoc gio mo cua: "+P(g_pmL)+" - "+P(g_pmH)+(g_pmUsed?" | hom nay da pha":(g_pmArm?" | dang cho nen M1 dong ngoai":" | chua xong"))+"\n";
+   if(g_pair==PAIR_FIX)
+     {
+      datetime j=ToJST(TimeCurrent());
+      int nd=FixDay((long)j/86400);
+      t+="Gio Tokyo: "+TStr(j)+(nd>0?" | hom nay la ngay thanh toan "+IntegerToString(nd):" | hom nay khong giao dich")+"\n";
+     }
    if(InpSizing==SIZE_KELLY)
      {
       SKelly k;
@@ -2647,7 +2839,7 @@ void UpdatePanel()
 //+------------------------------------------------------------------+
 void PullBars(datetime upTo)
   {
-   if(g_lastDone<=0) g_lastDone=(datetime)((long)upTo-(long)(g_pair==PAIR_D1_H1?60:(g_pair==PAIR_ASIA || g_pair==PAIR_NOISE || g_pair==PAIR_PREOPEN?45:21))*86400);
+   if(g_lastDone<=0) g_lastDone=(datetime)((long)upTo-(long)(g_pair==PAIR_D1_H1?60:(g_pair==PAIR_ASIA || g_pair==PAIR_NOISE || g_pair==PAIR_PREOPEN || g_pair==PAIR_FIX?45:21))*86400);
    MqlRates r[];
    ArraySetAsSeries(r,false);
    int n=CopyRates(_Symbol,g_tf,(datetime)((long)g_lastDone+1),upTo,r);
@@ -2667,12 +2859,12 @@ void PullBars(datetime upTo)
 int OnInit()
   {
    g_pair=InpPair;
-   if(InpPair==PAIR_AUTO) g_pair=(IsNas()?PAIR_NOISE:(IsUSIndex()?PAIR_ICT_10H:PAIR_ASIA));
-   g_magic=InpMagic+(g_pair==PAIR_ASIA?100:(g_pair==PAIR_NOISE?200:(g_pair==PAIR_CRT_ABS?300:(g_pair==PAIR_PREOPEN?400:0))));   // hai mô hình trên cùng một mã không nhận nhầm lệnh của nhau
+   if(InpPair==PAIR_AUTO) g_pair=(IsNas()?PAIR_NOISE:(IsUSIndex()?PAIR_ICT_10H:(NameHas("EURJPY,GBPJPY")?PAIR_FIX:PAIR_ASIA)));
+   g_magic=InpMagic+(g_pair==PAIR_ASIA?100:(g_pair==PAIR_NOISE?200:(g_pair==PAIR_CRT_ABS?300:(g_pair==PAIR_PREOPEN?400:(g_pair==PAIR_FIX?500:0)))));   // hai mô hình trên cùng một mã không nhận nhầm lệnh của nhau
    if(g_pair==PAIR_H4_M15)      g_tf=PERIOD_M15;
    else if(g_pair==PAIR_H1_M5)  g_tf=PERIOD_M5;
    else if(g_pair==PAIR_D1_H1)  g_tf=PERIOD_H1;
-   else if(g_pair==PAIR_PREOPEN) g_tf=PERIOD_M1;
+   else if(g_pair==PAIR_PREOPEN || g_pair==PAIR_FIX) g_tf=PERIOD_M1;
    else if(IsDayPair())          g_tf=PERIOD_M3;
    else                          g_tf=PERIOD_M1;
    g_tfSec=PeriodSeconds(g_tf);
@@ -2705,6 +2897,9 @@ int OnInit()
    if(ParseHM(InpAsiaLast)>=0) g_asLast=Rel(ParseHM(InpAsiaLast));
    if(StringSplit(InpPreRange,'-',iw)==2 && ParseHM(iw[0])>=0 && ParseHM(iw[1])>ParseHM(iw[0]) && ParseHM(InpPreLast)>ParseHM(iw[1])) { g_pmA=ParseHM(iw[0]); g_pmZ=ParseHM(iw[1]); g_pmLast=ParseHM(InpPreLast); }
    else if(g_pair==PAIR_PREOPEN) { Print("InpPreRange / InpPreLast sai dinh dang, vi du 08:30-09:30 va 11:00"); return(INIT_PARAMETERS_INCORRECT); }
+   if(ParseHM(InpFixEnd)>600 && ParseHM(InpFixEnd)<1440) g_fxEnd=ParseHM(InpFixEnd);
+   else if(g_pair==PAIR_FIX) { Print("InpFixEnd sai dinh dang, vi du 15:00 (gio Tokyo)"); return(INIT_PARAMETERS_INCORRECT); }
+   if(g_pair==PAIR_FIX && (InpFixBuySL<=0 || InpFixSellSL<=0)) { Print("InpFixBuySL, InpFixSellSL phai > 0"); return(INIT_PARAMETERS_INCORRECT); }
    if(InpKellyFrac<=0 || InpKellyFrac>1.5 || InpKellyMaxPct<=0 || InpKellyMaxPct>5) { Print("InpKellyFrac phai trong khoang 0-1.5, InpKellyMaxPct trong khoang 0-5"); return(INIT_PARAMETERS_INCORRECT); }
    Print("Mo hinh: ",PairName(),", magic ",IntegerToString(g_magic));
    g_slRetry=0; g_closeRetry=0;
@@ -2752,7 +2947,7 @@ int OnInit()
    datetime cur=iTime(_Symbol,g_tf,0);
    if(cur>0)
      {
-      int days=(g_pair==PAIR_D1_H1?60:(g_pair==PAIR_ASIA || g_pair==PAIR_NOISE || g_pair==PAIR_PREOPEN?45:21));
+      int days=(g_pair==PAIR_D1_H1?60:(g_pair==PAIR_ASIA || g_pair==PAIR_NOISE || g_pair==PAIR_PREOPEN || g_pair==PAIR_FIX?45:21));
       g_lastDone=(datetime)((long)cur-(long)days*86400);
       MqlRates r[];
       ArraySetAsSeries(r,false);
@@ -2852,7 +3047,7 @@ void OnTick()
    if(DailyLimitHit() && CountOpen()>0) { CloseAll("lỗ ngày"); ManageOpen(); }
    if(IsFridayStop(ToNY(TimeCurrent())) && CountOpen()>0) { CloseAll("cuối tuần"); ManageOpen(); }
    if(IsDayExit(ToNY(TimeCurrent())) && CountOpen()>0) { CloseAll("cuối phiên"); ManageOpen(); }
-   if(InpSessionExit && IsDayPair() && CountOpen()>0)
+   if(InpSessionExit && IsDayPair() && g_pair!=PAIR_FIX && CountOpen()>0)
      {
       int left=SessionLeft();
       if(left>=0 && left<=300) { CloseAll("sàn đóng cửa sớm"); ManageOpen(); }
@@ -2867,6 +3062,7 @@ void OnTick()
       UpdatePanel();
      }
    if(g_pair==PAIR_ASIA) AsiaTick();     // cú phá được bắt theo từng tick, không đợi nến đóng
+   if(g_pair==PAIR_FIX)  FixTick();
   }
 
 void OnDeinit(const int reason)

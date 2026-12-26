@@ -17,3 +17,9 @@ Lưu lại để biết từng con số được đo thế nào. Các script Pyt
 | `v5/kelsim.cpp`, `v5/kelport2.py`, `v5/kel4.py` | Kelly: lấy lại mẫu, 6 biểu đồ chung một tài khoản |
 | `v5/real.py` | Áp các cách tính vốn lên lệnh trong báo cáo MT5 |
 | `v5/final7.py` | Gộp biểu đồ v5.00 |
+| `v51/fx*.py` | Gộp nguồn giá 11 cặp tiền, chỉnh đồng hồ dữ liệu theo tuần (v5.10) |
+| `v51/scan.cpp`, `v51/nullfx.py`, `v51/f2.py` | Quét 3.366 cách vào lệnh mỗi cặp, so với giá ngẫu nhiên |
+| `v51/f4.py` đến `v51/f8.py` | ICT 10h, giờ trong ngày, xu hướng nhiều ngày, sức mạnh đồng tiền trên cặp tiền |
+| `v51/f11.py`, `v51/g1.py`, `v51/g4.py`, `v51/g7.py` | Giờ chốt Tokyo: đo, thử độ nhạy, thử lịch giả |
+| `v51/cmpfx.py` | So lệnh của bot với bản nghiên cứu |
+| `v51/final8.py`, `v51/kel8.py`, `v51/propX.cpp`, `v51/prop8.py` | Gộp biểu đồ, Kelly, thi quỹ v5.10 |
