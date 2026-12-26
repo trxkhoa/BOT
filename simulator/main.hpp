@@ -8,7 +8,7 @@ static void walk(double to){
   for(int g=0;g<6;g++){
     double hit=to; int what=0;
     if(S.ord){ double lv=S.odir>0?S.oprice-S.spread:S.oprice; if(S.odir>0&&!up&&lv<=from&&lv>=to){hit=lv;what=1;} if(S.odir<0&&up&&lv>=from&&lv<=to){hit=lv;what=1;} }
-    if(S.pos){ double sl=S.pdir>0?S.psl:S.psl-S.spread, tp=S.pdir>0?S.ptp:S.ptp-S.spread;
+    if(S.pos&&SessOpen()){ double sl=S.pdir>0?S.psl:S.psl-S.spread, tp=S.pdir>0?S.ptp:S.ptp-S.spread;
       if(S.pdir>0){ if(!up&&sl<=from&&sl>=to){hit=sl;what=2;} if(S.ptp>0&&up&&tp>=from&&tp<=to){hit=tp;what=3;} }
       else { if(up&&sl>=from&&sl<=to){hit=sl;what=2;} if(S.ptp>0&&!up&&tp<=from&&tp>=to){hit=tp;what=3;} } }
     if(!S.pos&&g_pair==PAIR_ASIA&&g_asArm&&!g_asUsed){ double u=g_asH+0.001,w=g_asL-0.001; if(up&&u>from&&u<=to){hit=u;what=1;} if(!up&&w<from&&w>=to){hit=w;what=1;} }
@@ -22,7 +22,7 @@ static void walk(double to){
 int main(int argc,char**argv){
   std::string file=argv[1]; std::string out; long long from=0,to=4e18; int warm=2500; int restart=0; double bp=0,slipbp=0;
   for(int i=2;i<argc;i++){ std::string a=argv[i]; size_t e=a.find('='); std::string k=a.substr(0,e),v=a.substr(e+1);
-    if(k=="sym")_Symbol=string(v); else if(k=="spread")S.spread=atof(v.c_str()); else if(k=="bp")bp=atof(v.c_str()); else if(k=="slipbp")slipbp=atof(v.c_str()); else if(k=="slip")S.slip=atof(v.c_str()); else if(k=="bal")S.bal=atof(v.c_str()); else if(k=="from")from=atoll(v.c_str()); else if(k=="to")to=atoll(v.c_str()); else if(k=="out")out=v; else if(k=="comm")S.commission=atof(v.c_str()); else if(k=="restart"){restart=atoi(v.c_str());} else if(k=="live")S.tester=!atoi(v.c_str()); else if(k=="quiet")S.quiet=atoi(v.c_str()); else if(k=="shift")S.srvshift=atoll(v.c_str()); else SetInput(k,v); }
+    if(k=="sym")_Symbol=string(v); else if(k=="sess")S.sess=atoi(v.c_str()); else if(k=="spread")S.spread=atof(v.c_str()); else if(k=="bp")bp=atof(v.c_str()); else if(k=="slipbp")slipbp=atof(v.c_str()); else if(k=="slip")S.slip=atof(v.c_str()); else if(k=="bal")S.bal=atof(v.c_str()); else if(k=="from")from=atoll(v.c_str()); else if(k=="to")to=atoll(v.c_str()); else if(k=="out")out=v; else if(k=="comm")S.commission=atof(v.c_str()); else if(k=="restart"){restart=atoi(v.c_str());} else if(k=="live")S.tester=!atoi(v.c_str()); else if(k=="quiet")S.quiet=atoi(v.c_str()); else if(k=="shift")S.srvshift=atoll(v.c_str()); else SetInput(k,v); }
   FILE*f=fopen(file.c_str(),"r"); char ln[256]; if(!f){perror("data");return 1;}
   while(fgets(ln,256,f)){ long long t;double o,h,l,c,vv=0; if(sscanf(ln,"%lld,%lf,%lf,%lf,%lf,%lf",&t,&o,&h,&l,&c,&vv)>=5){ MqlRates r; r.tick_volume=(long)vv; /*long long vv*/ r.time=t+S.srvshift;r.open=o;r.high=h;r.low=l;r.close=c; S.bars.push_back(r);} } fclose(f);
   int i0=0; while(i0<(int)S.bars.size()&&S.bars[i0].time.v<from)i0++; if(i0<warm)i0=warm;
@@ -35,7 +35,7 @@ int main(int argc,char**argv){
     if(restart&&i>i0&&(i-i0)%restart==0){ /* tắt/mở EA ngay đầu nến */ g_nSet=0; g_nMem=0; S.bid=r.open;S.ask=r.open+S.spread; S.cur=i-1; S.now=r.time.v-1; OnInit(); S.cur=i; S.now=r.time; }
     // mở cửa: xét gap qua SL/TP/limit
     double o=r.open; if(bp>0) S.spread=o*bp/1e4; if(slipbp>0) S.slip=o*slipbp/1e4; // bp= spread theo phần vạn giá
-    if(S.pos){ double b=o,a=o+S.spread; if(S.pdir>0){ if(b<=S.psl){S.bid=b;S.ask=a;S.close(b,DEAL_REASON_SL);} else if(S.ptp>0&&b>=S.ptp){S.bid=b;S.ask=a;S.close(b,DEAL_REASON_TP);} } else { if(a>=S.psl){S.bid=b;S.ask=a;S.close(a,DEAL_REASON_SL);} else if(S.ptp>0&&a<=S.ptp){S.bid=b;S.ask=a;S.close(a,DEAL_REASON_TP);} } }
+    if(S.pos&&SessOpen()){ double b=o,a=o+S.spread; if(S.pdir>0){ if(b<=S.psl){S.bid=b;S.ask=a;S.close(b,DEAL_REASON_SL);} else if(S.ptp>0&&b>=S.ptp){S.bid=b;S.ask=a;S.close(b,DEAL_REASON_TP);} } else { if(a>=S.psl){S.bid=b;S.ask=a;S.close(a,DEAL_REASON_SL);} else if(S.ptp>0&&a<=S.ptp){S.bid=b;S.ask=a;S.close(a,DEAL_REASON_TP);} } }
     tick(o);
     int d=S.pos?S.pdir:0; bool lowFirst;
     if(S.pos) lowFirst=d>0; else if(S.ord) lowFirst=S.odir<0; else lowFirst=r.close>r.open;

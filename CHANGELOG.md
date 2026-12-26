@@ -2,6 +2,29 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v4.10 (26/12/2026)
+
+Thêm
+- `InpBE_R = 1.5`, `InpBE_Off = 0.05`: lãi 1,5R thì dời SL về entry cộng 0,05R. Áp dụng cho phá vùng Á, ICT 10h, CRT+ABS.
+- `InpNoiseTrail = 1.0`: vùng nhiễu chạm +1R thì SL về entry, sau đó chạy theo sau giá 1R.
+- `InpNoiseGap = true`: vùng nhiễu chỉ vào cùng chiều khoảng trống mở cửa.
+- `InpSessionExit = true`: đóng lệnh 5 phút trước khi sàn nghỉ, không vào lệnh khi còn dưới 30 phút.
+- Cảnh báo khi lịch phiên của sàn đang bị rút ngắn, vì Strategy Tester áp lịch hiện tại cho cả giai đoạn.
+
+Sửa
+- Sàn đang đóng cửa thì không gửi lệnh đóng ở mỗi tick nữa.
+- Lệnh ảo dùng cùng cách dời SL với lệnh thật, để so được với nhau.
+
+Kết quả mô phỏng 2010-2026
+- NAS100 vùng nhiễu: từ +0,08R lên +0,13R mỗi lệnh, sụt lớn nhất từ 22R còn 11R.
+- Bộ 5 biểu đồ: 11,2 lệnh mỗi tuần, 71R mỗi năm, sụt lớn nhất 26R (v4.00: 32R).
+
+Đối chiếu với MT5
+- Backtest USTECm 2026 của bản 4.00: mô phỏng trùng 106/106 ngày, tương quan R 0,99.
+
+Tương thích
+- `InpBE_R = 0`, `InpNoiseTrail = 0`, `InpNoiseGap = false` thì mọi lệnh giống hệt v4.00.
+
 ## v4.00 (26/12/2026)
 
 Thêm

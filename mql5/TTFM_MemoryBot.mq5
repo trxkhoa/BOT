@@ -14,13 +14,15 @@
 //|    lại trong vùng, có hấp thụ khối lượng. Mặc định chỉ chạy ảo.   |
 //|  Mọi mô hình trong ngày đều ghi kèm trạng thái CRT+ABS. Với vàng, |
 //|  bot bỏ cú phá ngược nến D1 đã đóng phá vùng (InpGoldD1).         |
+//|  Quản lý lệnh: lãi InpBE_R thì dời SL về entry. Riêng vùng nhiễu, |
+//|  SL chạy theo sau giá InpNoiseTrail (R) kể từ khi lãi mức đó.     |
 //|  - Fractal C2/C3 (TTrades): chọn tay bằng InpPair.               |
 //|                                                                  |
 //|  Mọi phân tích (kể cả setup bị bỏ qua) được ghi thành văn bản và  |
 //|  được chấm lại khi có kết quả. EA đọc lại nhật ký khi khởi động.  |
 //+------------------------------------------------------------------+
 #property copyright "TTFM MemoryBot"
-#property version   "4.00"
+#property version   "4.10"
 #property description "Pha vung A (vang), vung nhieu (NAS100), ICT 10h, CRT+ABS, Fractal C2/C3, nhat ky phan tich bang van ban"
 
 #include <Trade/Trade.mqh>
@@ -92,7 +94,8 @@ input ENUM_TT_TP    InpTPMode       = TP_FIXED_R;    // Cach dat TP
 input double        InpTP_R         = 2.0;           // TP theo R
 input double        InpProjection   = 2.0;           // Muc projection (2 = -2)
 input double        InpMinRR        = 2.0;           // RR toi thieu khi dung projection
-input double        InpBE_R         = 0.0;           // Doi SL ve entry khi dat (R), 0 = tat
+input double        InpBE_R         = 1.5;           // Doi SL ve entry khi dat (R), 0 = tat
+input double        InpBE_Off       = 0.05;          // SL moi cach entry bao nhieu R (bu phi)
 input int           InpMaxHoldHTF   = 0;             // Dong sau N nen khung lon, 0 = tat
 
 input group "=== 3. THOI GIAN (gio New York) ==="
@@ -140,11 +143,14 @@ input string        InpAsiaRange    = "20:00-00:00"; // Vung phien A (New York)
 input string        InpAsiaLast     = "15:45";       // Khong vao lenh pha vung sau gio nay (New York)
 input double        InpAsiaTP_R     = 0.0;           // TP theo R, 0 = khong dat, giu toi gio dong
 input double        InpNoiseSL      = 0.30;          // SL vung nhieu (x bien do ngay trung binh 14 phien)
+input double        InpNoiseTrail   = 1.0;           // Vung nhieu: lai muc nay (R) thi SL chay theo sau cung khoang do, 0 = tat
+input bool          InpNoiseGap     = true;          // Vung nhieu: chi vao cung chieu khoang trong mo cua
 
 input group "=== 9. CHUNG CHO MO HINH TRONG NGAY (7 va 8) ==="
 input bool          InpTestedOnly   = true;          // Lenh that chi tren ma da kiem chung, noi khac chi ghi ao
 input double        InpMaxCostR     = 0.10;          // Bo qua khi spread vuot phan nay cua khoang SL
 input string        InpDayExit      = "15:55";       // Dong het lenh trong ngay (New York)
+input bool          InpSessionExit  = true;          // Dong lenh truoc khi san dong cua som 5 phut
 
 input group "=== 10. CRT + ABS ==="
 input ENUM_TT_D1    InpGoldD1       = D1_SKIP;       // Vang: xu ly cu pha vung A nguoc nen D1 da dong pha vung
@@ -288,6 +294,9 @@ struct SIct
   };
 
 //--- biến toàn cục ----------------------------------------------------
+datetime          g_slRetry=0;        // chưa dời được SL thì đợi tới lúc này
+datetime          g_closeRetry=0;     // sàn đóng cửa: đợi tới lúc này mới gửi lệnh đóng lại
+string            g_short="";         // các ngày bị rút ngắn trong lịch tuần của sàn
 CTrade            g_trade;
 ENUM_TT_PAIR      g_pair=PAIR_ICT_10H; // mô hình đang chạy (đã giải mã PAIR_AUTO)
 long              g_magic=0;
@@ -1176,6 +1185,9 @@ string DayFilters(SSetup &s)
   {
    if(InpTestedOnly && !IsTested()) return("mã chưa kiểm chứng cho mô hình này, chỉ theo dõi ảo");
    if(s.risk>0 && InpMaxCostR>0 && SpreadNow()>InpMaxCostR*s.risk) return("spread quá lớn so với SL");
+   int left=SessionLeft();
+   if(left==-1) return("sàn đang đóng cửa theo lịch phiên");
+   if(InpSessionExit && left>=0 && left<1800) return("sàn sắp đóng cửa sớm");
    return(CheckFilters(s));
   }
 
@@ -1529,7 +1541,7 @@ void NoiseFeed(SBar &b,datetime nyEnd)
             s.discount=(d>0?g_nzOpen>=g_nzPc:g_nzOpen<=g_nzPc);
             s.htfName=(d>0?"biên trên":"biên dưới");
             PlanLevels(s);
-            DayDecide(s,"");
+            DayDecide(s,InpNoiseGap && !s.discount?"ngược khoảng trống mở cửa":"");
            }
         }
      }
@@ -1543,6 +1555,13 @@ void NoiseRecheck()
    for(int i=0;i<g_nSet;i++)
       if(g_set[i].state==ST_OPEN && g_nzMark>ToNY(g_set[i].tOpen) && DayKey(g_nzMark)==DayKey(ToNY(TimeCurrent())) && !NoiseHold(g_set[i].dir,g_nzClose))
         { CloseAll("quay lại vùng nhiễu"); ManageOpen(); return; }
+  }
+
+string TextStop(int type)
+  {
+   if(type==12 && InpNoiseTrail>0) return(" Khi lãi "+DoubleToString(InpNoiseTrail,1)+"R, SL về entry rồi chạy theo sau giá "+DoubleToString(InpNoiseTrail,1)+"R.");
+   if(InpBE_R>0) return(" Khi lãi "+DoubleToString(InpBE_R,1)+"R, dời SL về entry.");
+   return("");
   }
 
 string TextDay(SSetup &s,string decision,int n,int w,double avg,string last)
@@ -1568,11 +1587,12 @@ string TextDay(SSetup &s,string decision,int n,int w,double avg,string last)
      {
       t+="1. VÙNG NHIỄU lúc "+TStr(s.nyCreated)+" (NY): biên trên "+P(s.c1h)+", biên dưới "+P(s.c1l)+". Mở cửa 9:30 tại "+P(s.c2o)+(s.leg0>0?", đóng cửa phiên trước "+P(s.leg0):"")+".\r\n";
       t+="2. TÍN HIỆU: nến đóng "+P(s.c2c)+", ngoài "+s.htfName+" và "+(s.dir>0?"trên":"dưới")+" giá trung bình trong ngày "+P(s.c2l)+".\r\n";
-      t+="3. LẬP LUẬN: giá đi xa hơn mức dao động thường gặp ở giờ này trong 14 phiên qua nên khả năng là ngày có xu hướng.\r\n";
+      t+="3. LẬP LUẬN: giá đi xa hơn mức dao động thường gặp ở giờ này trong 14 phiên qua nên khả năng là ngày có xu hướng."+
+         (s.leg0>0?" Khoảng trống mở cửa "+(s.c2o>=s.leg0?"+":"")+P(s.c2o-s.leg0)+(s.discount?", cùng chiều lệnh.":", ngược chiều lệnh: nhóm này gần 0 hoặc âm khi đo 2010-2026."):"")+"\r\n";
      }
    t+="4. BIAS D1 (chỉ tham khảo, không dùng để lọc): "+BiasName(s.bias)+", "+s.biasRule+".\r\n";
    t+="5. "+CrtText(s.dir)+(s.type==11 && NameHas("XAU,GOLD")?". Vàng chỉ bị lọc khi cú phá ngược nến D1 đã đóng phá vùng":"")+".\r\n";
-   t+="6. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+(s.tp>0?P(s.tp):"không đặt")+(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+InpDayExit+" New York"+(s.type==12?", hoặc sớm hơn nếu giá quay lại trong vùng ở mốc 30 phút":"")+".\r\n";
+   t+="6. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+(s.tp>0?P(s.tp):"không đặt")+(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+InpDayExit+" New York"+(s.type==12?", hoặc sớm hơn nếu giá quay lại trong vùng ở mốc 30 phút":"")+"."+TextStop(s.type)+"\r\n";
    if(n>0)
       t+="7. NHỚ LẠI: "+IntegerToString(n)+" lần phân tích giống ("+Signature(s)+"), thắng "+DoubleToString(100.0*w/n,0)+"%, trung bình "+DoubleToString(avg,2)+"R. Gần nhất: "+last+".\r\n";
    else
@@ -1636,7 +1656,7 @@ string TextIct(SSetup &s,string decision,int n,int w,double avg,string last)
    t+="5. BIAS D1 (chỉ tham khảo, không dùng để lọc): "+BiasName(s.bias)+", "+s.biasRule+".\r\n";
    t+="6. ĐIỂM ĐIỀU KIỆN: "+IntegerToString(s.score)+"/100. "+CrtText(s.dir)+" (chỉ ghi để đối chiếu).\r\n";
    t+="7. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+P(s.tp)+" | RR "+DoubleToString(s.risk>0?MathAbs(s.tp-s.entry)/s.risk:0,2);
-   t+=(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+InpDayExit+" New York.\r\n";
+   t+=(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+InpDayExit+" New York."+TextStop(10)+"\r\n";
    if(n>0)
       t+="8. NHỚ LẠI: "+IntegerToString(n)+" lần phân tích giống ("+Signature(s)+"), thắng "+DoubleToString(100.0*w/n,0)+"%, trung bình "+DoubleToString(avg,2)+"R. Gần nhất: "+last+".\r\n";
    else
@@ -1663,7 +1683,7 @@ string TextReview(SSetup &s,bool real,double R,double exitPrice,string how,doubl
    string note="";
    if(R<=-0.5)
      {
-      if(mfe>=1.0)      note="đã có lúc lãi từ 1R rồi quay đầu -> thử dời SL về entry hoặc chốt một phần khi backtest";
+      if(mfe>=1.0)      note="đã có lúc lãi từ 1R rồi quay đầu trước khi SL được dời -> bình thường, dời sớm hơn làm giảm lãi khi đo 2010-2026";
       else if(mfe<0.3 && s.type==11) note="phá giả: giá quay lại vùng gần như ngay -> so độ rộng vùng và giờ phá với các lần trước trong bộ nhớ";
       else if(mfe<0.3 && s.type==12) note="ra khỏi vùng nhiễu nhưng không đi tiếp -> so giờ vào và khoảng trống mở cửa với các lần trước trong bộ nhớ";
       else if(mfe<0.3 && s.type==13) note="cú quét không quay đầu: hấp thụ không giữ được giá -> so khối lượng và phiên với các lần trước trong bộ nhớ";
@@ -1677,6 +1697,7 @@ string TextReview(SSetup &s,bool real,double R,double exitPrice,string how,doubl
       if(mae<=-0.8)     note="thắng nhưng đã suýt chạm SL -> đừng coi là mẫu đẹp";
       else              note="mô hình chạy đúng kịch bản";
      }
+   else if(StringFind(how,"SL")==0) note="SL đã dời về entry nên lệnh không lỗ; giá đi có lợi "+DoubleToString(mfe,1)+"R rồi quay lại";
    else note="thoát sớm, chưa kết luận được";
    if(!real)
       note+=(R>0.05?"; bộ lọc đã bỏ lỡ lệnh thắng":(R<-0.05?"; bộ lọc đã tránh được lệnh thua":""));
@@ -1719,6 +1740,57 @@ void Finish(int i,bool real,double R,double entry,double exitPrice,datetime tIn,
 //| BỘ LỌC VÀ QUẢN LÝ RỦI RO                                          |
 //+------------------------------------------------------------------+
 double SpreadNow() { return(SymbolInfoDouble(_Symbol,SYMBOL_ASK)-SymbolInfoDouble(_Symbol,SYMBOL_BID)); }
+
+// SL mới tính theo R so với entry; -1 = giữ SL gốc. best = mức lãi xa nhất đã đạt
+double StopR(int type,double best)
+  {
+   if(type==12 && InpNoiseTrail>0) return(best>=InpNoiseTrail?MathMax(best-InpNoiseTrail,InpBE_Off):-1.0);
+   if(InpBE_R>0 && best>=InpBE_R) return(MathMin(InpBE_Off,InpBE_R-0.1));
+   return(-1.0);
+  }
+
+// Số giây còn lại của phiên giao dịch theo lịch của sàn; -1 = đang ngoài phiên, -2 = sàn không cho biết lịch
+int SessionLeft()
+  {
+   MqlDateTime d;
+   TimeToStruct(TimeCurrent(),d);
+   long now=d.hour*3600+d.min*60+d.sec;
+   datetime a,b;
+   bool any=false;
+   for(int k=0;k<10;k++)
+     {
+      if(!SymbolInfoSessionTrade(_Symbol,(ENUM_DAY_OF_WEEK)d.day_of_week,k,a,b)) break;
+      any=true;
+      long f=(long)a,t=(long)b;
+      if(t<=f) t=86400;
+      if(now<f || now>=t) continue;
+      // phiên chạy qua nửa đêm: nối với phiên bắt đầu 00:00 hôm sau
+      if(t>=86400-60 && SymbolInfoSessionTrade(_Symbol,(ENUM_DAY_OF_WEEK)((d.day_of_week+1)%7),0,a,b) && (long)a<=60) t=86400+((long)b<=(long)a?86400:(long)b);
+      return((int)(t-now));
+     }
+   if(any) return(-1);
+   for(int w=0;w<7;w++) if(SymbolInfoSessionTrade(_Symbol,(ENUM_DAY_OF_WEEK)w,0,a,b)) return(-1);
+   return(-2);
+  }
+
+// Lịch tuần của sàn đang bị rút ngắn (nghỉ lễ)? Strategy Tester áp lịch hiện tại cho cả giai đoạn
+string ShortDays()
+  {
+   string nm[5]={"T2","T3","T4","T5","T6"};
+   string r="";
+   for(int w=1;w<=5;w++)
+     {
+      long sum=0;
+      datetime a,b;
+      for(int k=0;k<10;k++)
+        {
+         if(!SymbolInfoSessionTrade(_Symbol,(ENUM_DAY_OF_WEEK)w,k,a,b)) break;
+         sum+=((long)b<=(long)a?86400:(long)b)-(long)a;
+        }
+      if(sum<20*3600) r+=(r==""?"":", ")+nm[w-1]+" "+DoubleToString(sum/3600.0,1)+"h";
+     }
+   return(r);
+  }
 
 int CountOpen()
   {
@@ -1844,6 +1916,7 @@ void CheckTotalDD()
 
 void CloseAll(string why)
   {
+   if(TimeCurrent()<g_closeRetry) return;
    g_closeWhy=why;
    for(int i=OrdersTotal()-1;i>=0;i--)
      {
@@ -1855,7 +1928,8 @@ void CloseAll(string why)
      {
       ulong tk=PositionGetTicket(i);
       if(tk==0) continue;
-      if(PositionGetString(POSITION_SYMBOL)==_Symbol && PositionGetInteger(POSITION_MAGIC)==g_magic) g_trade.PositionClose(tk);
+      if(PositionGetString(POSITION_SYMBOL)!=_Symbol || PositionGetInteger(POSITION_MAGIC)!=g_magic) continue;
+      if(!g_trade.PositionClose(tk) && g_trade.ResultRetcode()==TRADE_RETCODE_MARKET_CLOSED) g_closeRetry=(datetime)((long)TimeCurrent()+60);
      }
   }
 
@@ -2175,6 +2249,16 @@ void UpdateShadow(int i,SBar &b)
    if(risk<=0) { g_set[i].shState=SH_DONE; return; }
    double fav=(d>0?hi-g_set[i].shEntry:g_set[i].shEntry-lo)/risk;
    double adv=(d>0?lo-g_set[i].shEntry:g_set[i].shEntry-hi)/risk;
+   double stR=(g_set[i].type>=10?StopR(g_set[i].type,g_set[i].shMfe):-1.0);
+   double stP=g_set[i].shEntry+d*stR*risk;
+   if(stR>-1.0 && (d>0?lo<=stP:hi>=stP))
+     {
+      double op=(d>0?b.o:b.o+sp);
+      if(d>0?op<stP:op>stP) stP=op;                                 // mở cửa đã vượt qua SL
+      g_set[i].shState=SH_DONE;
+      Finish(i,false,d*(stP-g_set[i].shEntry)/risk,g_set[i].shEntry,stP,g_set[i].shOpen,g_set[i].type==12 && InpNoiseTrail>0?"SL chạy theo":"SL về entry",g_set[i].shMfe,g_set[i].shMae);
+      return;
+     }
    bool sl=(d>0?lo<=g_set[i].shSL:hi>=g_set[i].shSL);
    bool tp=(g_set[i].shTP>0 && (d>0?hi>=g_set[i].shTP:lo<=g_set[i].shTP));
    if(!sl) g_set[i].shMfe=MathMax(g_set[i].shMfe,fav);
@@ -2239,10 +2323,19 @@ void ManageOpen()
       g_set[i].mfe=MathMax(g_set[i].mfe,r);
       g_set[i].mae=MathMin(g_set[i].mae,r);
       ulong tk=(ulong)PositionGetInteger(POSITION_TICKET);
-      if(InpBE_R>0 && !g_set[i].beDone && r>=InpBE_R)
+      double stR=StopR(g_set[i].type,g_set[i].mfe);
+      if(stR>-1.0 && g_set[i].risk>0 && TimeCurrent()>=g_slRetry)
         {
-         double nsl=NormalizeDouble(g_set[i].entry,_Digits);
-         if(g_trade.PositionModify(tk,nsl,PositionGetDouble(POSITION_TP))) g_set[i].beDone=true;
+         double nsl=NormalizeDouble(g_set[i].entry+g_set[i].dir*stR*g_set[i].risk,_Digits);
+         double cur=PositionGetDouble(POSITION_SL);
+         double gain=(cur>0?g_set[i].dir*(nsl-cur)/g_set[i].risk:1.0);
+         bool room=(g_set[i].dir*(px-nsl)>SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL)*_Point);
+         if(!g_set[i].beDone && cur>0 && gain<=0.001) g_set[i].beDone=true;                  // SL đã ở đó, ví dụ sau khi khởi động lại
+         else if(room && gain>=(g_set[i].beDone?0.05:0.001))                                 // chỉ dời theo hướng có lợi
+           {
+            if(g_trade.PositionModify(tk,nsl,PositionGetDouble(POSITION_TP))) g_set[i].beDone=true;
+            else g_slRetry=(datetime)((long)TimeCurrent()+10);
+           }
         }
       if(InpMaxHoldHTF>0 && g_set[i].heldHTF>=InpMaxHoldHTF) g_closeWhy="hết hạn giữ";
       if(InpMaxHoldHTF>0 && g_set[i].heldHTF>=InpMaxHoldHTF) g_trade.PositionClose(tk);
@@ -2279,7 +2372,7 @@ void CloseOut(int i)
          px=HistoryDealGetDouble(dl,DEAL_PRICE);
          vol+=HistoryDealGetDouble(dl,DEAL_VOLUME);
          long rs=HistoryDealGetInteger(dl,DEAL_REASON);
-         if(rs==DEAL_REASON_SL)      how=(g_set[i].beDone?"SL hòa vốn":"SL");
+         if(rs==DEAL_REASON_SL)      how=(g_set[i].beDone?(g_set[i].type==12 && InpNoiseTrail>0?"SL chạy theo":"SL về entry"):"SL");
          else if(rs==DEAL_REASON_TP) how="TP";
          else                        how=g_closeWhy;
         }
@@ -2390,6 +2483,14 @@ int OnInit()
    else if(g_pair==PAIR_ASIA) { Print("InpAsiaRange sai dinh dang, vi du 20:00-00:00"); return(INIT_PARAMETERS_INCORRECT); }
    if(ParseHM(InpAsiaLast)>=0) g_asLast=Rel(ParseHM(InpAsiaLast));
    Print("Mo hinh: ",PairName(),", magic ",IntegerToString(g_magic));
+   g_slRetry=0; g_closeRetry=0;
+   if(InpBE_R<0 || InpBE_Off<0 || InpNoiseTrail<0) { Print("InpBE_R, InpBE_Off, InpNoiseTrail phai >= 0"); return(INIT_PARAMETERS_INCORRECT); }
+   g_short=(SessionLeft()==-2?"":ShortDays());
+   if(g_short!="")
+     {
+      Print("CANH BAO: lich phien cua san dang bi rut ngan (nghi le): ",g_short);
+      if((bool)MQLInfoInteger(MQL_TESTER)) Print("Strategy Tester dung lich nay cho CA giai doan backtest nen se thieu lenh. Hay chay lai khi lich tro ve binh thuong.");
+     }
    if(IsDayPair() && InpTestedOnly && !IsTested()) Print(PairName(),": ",_Symbol," chua duoc kiem chung, bot chi ghi phan tich va lenh ao");
    if(g_pair==PAIR_CRT_ABS && !InpCrtReal) Print("CRT+ABS: dang chay thu, chi ghi phan tich va lenh ao (InpCrtReal = false)");
    if(InpAbsVol<=0) { Print("InpAbsVol phai > 0"); return(INIT_PARAMETERS_INCORRECT); }
@@ -2470,6 +2571,7 @@ void AdoptPosition()
    s.type=2; s.state=ST_OPEN; s.posId=id; s.decided=true;
    s.entry=PositionGetDouble(POSITION_PRICE_OPEN);
    s.sl=PositionGetDouble(POSITION_SL);
+   if(s.sl>0 && s.dir*(s.sl-s.entry)>=0) s.beDone=true;             // SL đã được dời trước khi khởi động lại
    s.tp=PositionGetDouble(POSITION_TP);
    s.lot=PositionGetDouble(POSITION_VOLUME);
    s.risk=MathAbs(s.entry-s.sl);
@@ -2526,6 +2628,11 @@ void OnTick()
    if(DailyLimitHit() && CountOpen()>0) { CloseAll("lỗ ngày"); ManageOpen(); }
    if(IsFridayStop(ToNY(TimeCurrent())) && CountOpen()>0) { CloseAll("cuối tuần"); ManageOpen(); }
    if(IsDayExit(ToNY(TimeCurrent())) && CountOpen()>0) { CloseAll("cuối phiên"); ManageOpen(); }
+   if(InpSessionExit && IsDayPair() && CountOpen()>0)
+     {
+      int left=SessionLeft();
+      if(left>=0 && left<=300) { CloseAll("sàn đóng cửa sớm"); ManageOpen(); }
+     }
    if(OldSession() && CountOpen()>0) { CloseAll("sang phiên mới"); ManageOpen(); }
    datetime cur=iTime(_Symbol,g_tf,0);
    if(cur<=0) return;

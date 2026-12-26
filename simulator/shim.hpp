@@ -55,7 +55,7 @@ struct Sim{ std::vector<MqlRates> bars; int cur=0; double bid=0,ask=0,spread=0.3
   double volmin=0.01,volstep=0.01,volmax=100; int digits=2; bool tester=true; double commission=0; // USD/lot/round trip
   bool pos=false; int pdir=0; double pent=0,psl=0,ptp=0,pvol=0; ulong pid=0; datetime ptime=0;
   bool ord=false; int odir=0; double oprice=0,osl=0,otp=0,ovol=0; ulong oid=0;
-  ulong next=1000; std::vector<Deal> deals; std::vector<Deal> sel; ulong reqDeal=0; double maxDD=0,peak=0; bool quiet=true; std::string dir="."; int rejects=0; long srvshift=0;
+  ulong next=1000; std::vector<Deal> deals; std::vector<Deal> sel; ulong reqDeal=0; double maxDD=0,peak=0; bool quiet=true; std::string dir="."; int rejects=0; long srvshift=0; int sess=0;
   double eq(){ return bal+(pos?pdir*((pdir>0?bid:ask)-pent)*pvol*contract:0);}
   void open(int d,double px,double v,double sl,double tp,ulong id){pos=true;pdir=d;pent=px;pvol=v;psl=sl;ptp=tp;pid=id;ptime=now;deals.push_back({next++,id,px,v,0,0,0,now,d>0?0:1});}
   void close(double px,long reason){double pr=pdir*(px-pent)*pvol*contract-commission*pvol;bal+=pr;deals.push_back({next++,pid,px,pvol,pr,1,reason,now,pdir>0?1:0});pos=false;}
@@ -64,6 +64,17 @@ enum{SYMBOL_ASK,SYMBOL_BID,SYMBOL_TRADE_TICK_VALUE_LOSS,SYMBOL_TRADE_TICK_VALUE,
 string _Symbol="XAUUSD"; int _Digits=2; double _Point=0.01;
 inline double SymbolInfoDouble(string,int p){switch(p){case SYMBOL_ASK:return S.ask;case SYMBOL_BID:return S.bid;case SYMBOL_TRADE_TICK_VALUE:case SYMBOL_TRADE_TICK_VALUE_LOSS:return 0.01*S.contract;case SYMBOL_TRADE_TICK_SIZE:return 0.01;case SYMBOL_VOLUME_STEP:return S.volstep;case SYMBOL_VOLUME_MIN:return S.volmin;case SYMBOL_VOLUME_MAX:return S.volmax;}return 0;}
 inline long SymbolInfoInteger(string,int){return 0;}
+// lịch phiên: 0 = sàn không cho biết, 1 = chỉ số bình thường (GMT), 2 = tuần Giáng sinh 2026 của Exness (thứ Năm nghỉ 18:15, thứ Sáu nghỉ cả ngày)
+enum ENUM_DAY_OF_WEEK{SUNDAY,MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY};
+inline bool SymbolInfoSessionTrade(string,ENUM_DAY_OF_WEEK w,int k,datetime&a,datetime&b){
+  if(S.sess==0||w==SATURDAY) return false;
+  if(S.sess==2&&w==FRIDAY) return false;
+  if(w==SUNDAY){ if(k) return false; a=23*3600+300;b=86400;return true; }
+  if(k==0){ a=0;b=(S.sess==2&&w==THURSDAY)?18*3600+900:22*3600;return true; }
+  if(k==1&&w<=WEDNESDAY){ a=23*3600+300;b=86400;return true; }
+  if(k==1&&w==THURSDAY&&S.sess==1){ a=23*3600+300;b=86400;return true; }
+  return false; }
+inline bool SessOpen(){ if(!S.sess) return true; MqlDateTime d;TimeToStruct(S.now,d);long long n=d.hour*3600+d.min*60+d.sec;datetime a,b;for(int k=0;k<3;k++){if(!SymbolInfoSessionTrade(_Symbol,(ENUM_DAY_OF_WEEK)d.day_of_week,k,a,b))break;if(n>=a.v&&n<b.v)return true;}return false;}
 enum{ACCOUNT_BALANCE,ACCOUNT_EQUITY,ACCOUNT_CURRENCY,ACCOUNT_LOGIN};
 inline double AccountInfoDouble(int p){return p==ACCOUNT_BALANCE?S.bal:S.eq();} inline string AccountInfoString(int){return "USD";} inline long AccountInfoInteger(int){return 1;}
 enum{MQL_TESTER,MQL_OPTIMIZATION}; inline int MQLInfoInteger(int p){return p==MQL_TESTER?S.tester:0;}
@@ -86,16 +97,16 @@ inline Deal* fd(ulong t){for(auto&d:S.sel)if(d.tk==t)return &d;return nullptr;}
 inline double HistoryDealGetDouble(ulong t,int p){Deal*d=fd(t);return p==DEAL_PROFIT?d->profit:p==DEAL_PRICE?d->price:p==DEAL_VOLUME?d->vol:0;}
 inline long HistoryDealGetInteger(ulong t,int p){Deal*d=fd(t);return p==DEAL_ENTRY?d->entry:p==DEAL_REASON?d->reason:p==DEAL_TYPE?d->type:p==DEAL_MAGIC?g_magic:0;}
 inline string HistoryDealGetString(ulong,int){return _Symbol;}
-enum{TRADE_RETCODE_DONE=10009,TRADE_RETCODE_PLACED=10008,TRADE_RETCODE_DONE_PARTIAL=10010,ORDER_TIME_GTC=0};
+enum{TRADE_RETCODE_MARKET_CLOSED=10018,TRADE_RETCODE_DONE=10009,TRADE_RETCODE_PLACED=10008,TRADE_RETCODE_DONE_PARTIAL=10010,ORDER_TIME_GTC=0};
 struct CTrade{uint rc=0;ulong o=0;void SetExpertMagicNumber(long){}void SetDeviationInPoints(int){}bool SetTypeFillingBySymbol(string){return true;}
- bool chk(int d,double px,double sl,double tp){ if(d>0?(sl>=S.bid||(tp>0&&tp<=S.bid)):(sl<=S.ask||(tp>0&&tp>=S.ask))){rc=10016;S.rejects++;return false;}return true;}
+ bool chk(int d,double px,double sl,double tp){ if(!SessOpen()){rc=10018;S.rejects++;return false;} if(d>0?(sl>=S.bid||(tp>0&&tp<=S.bid)):(sl<=S.ask||(tp>0&&tp>=S.ask))){rc=10016;S.rejects++;return false;}return true;}
  bool Buy(double v,string,double,double sl,double tp,string){if(!chk(1,S.ask,sl,tp))return false;o=S.next++;S.open(1,S.ask+S.slip,v,sl,tp,o);rc=10009;return true;}
  bool Sell(double v,string,double,double sl,double tp,string){if(!chk(-1,S.bid,sl,tp))return false;o=S.next++;S.open(-1,S.bid-S.slip,v,sl,tp,o);rc=10009;return true;}
  bool lim(int d,double v,double p,double sl,double tp){ if(d>0?p>=S.ask:p<=S.bid){rc=10015;S.rejects++;return false;} o=S.next++;S.ord=true;S.odir=d;S.oprice=p;S.osl=sl;S.otp=tp;S.ovol=v;S.oid=o;rc=10008;return true;}
  bool BuyLimit(double v,double p,string,double sl,double tp,int,int,string){return lim(1,v,p,sl,tp);} bool SellLimit(double v,double p,string,double sl,double tp,int,int,string){return lim(-1,v,p,sl,tp);}
  bool OrderDelete(ulong t){if(S.ord&&S.oid==t){S.ord=false;return true;}return false;}
- bool PositionClose(ulong){if(!S.pos)return false;S.close(S.pdir>0?S.bid:S.ask,3);return true;}
- bool PositionModify(ulong,double sl,double tp){S.psl=sl;S.ptp=tp;return true;}
+ bool PositionClose(ulong){if(!S.pos)return false;if(!SessOpen()){rc=10018;S.rejects++;return false;}rc=10009;S.close(S.pdir>0?S.bid:S.ask,3);return true;}
+ bool PositionModify(ulong,double sl,double tp){if(!SessOpen()||(sl>0&&(S.pdir>0?sl>=S.bid:sl<=S.ask))){rc=10016;S.rejects++;return false;}S.psl=sl;S.ptp=tp;return true;}
  uint ResultRetcode(){return rc;} ulong ResultOrder(){return o;} };
 // ---- lịch, đồ họa: chỉ để kiểm tra cú pháp
 struct MqlCalendarValue{ulong event_id;};struct MqlCalendarEvent{int importance;};enum{CALENDAR_IMPORTANCE_HIGH=3};
