@@ -42,7 +42,7 @@ inline int StringSplit(const string&s,ushort c,Arr<string>&r){r.a.clear();if(s.s
 inline int StringReplace(string&s,const string&a,const string&b){int n=0;size_t p=0;while((p=s.s.find(a.s,p))!=std::string::npos){s.s.replace(p,a.s.size(),b.s);p+=b.s.size();n++;}return n;}
 inline string ShortToString(ushort c){ if(c==0xFEFF) return string("\xEF\xBB\xBF"); char b[2]={(char)c,0}; return string(b);}
 template<class A,class B> double MathMax(A a,B b){return a>b?(double)a:(double)b;} template<class A,class B> double MathMin(A a,B b){return a<b?(double)a:(double)b;}
-inline double MathAbs(double a){return fabs(a);} inline double MathFloor(double a){return floor(a);} inline double MathRound(double a){return round(a);}
+inline double MathSqrt(double a){return sqrt(a);} inline double MathAbs(double a){return fabs(a);} inline double MathFloor(double a){return floor(a);} inline double MathRound(double a){return round(a);}
 inline double NormalizeDouble(double v,int d){double p=pow(10,d);return round(v*p)/p;}
 struct MqlRates{datetime time;double open,high,low,close;long tick_volume;int spread;long real_volume;};
 inline bool StringToUpper(string&a){for(auto&c:a.s)c=toupper(c);return true;}
@@ -88,6 +88,7 @@ inline int PositionsTotal(){return S.pos;} inline ulong PositionGetTicket(int){r
 inline string PositionGetString(int){return _Symbol;}
 inline long PositionGetInteger(int p){switch(p){case POSITION_MAGIC:return g_magic;case POSITION_IDENTIFIER:case POSITION_TICKET:return S.pid;case POSITION_TYPE:return S.pdir>0?0:1;case POSITION_TIME:return S.ptime.v;}return 0;}
 inline double PositionGetDouble(int p){switch(p){case POSITION_PRICE_OPEN:return S.pent;case POSITION_PRICE_CURRENT:return S.pdir>0?S.bid:S.ask;case POSITION_TP:return S.ptp;case POSITION_SL:return S.psl;case POSITION_VOLUME:return S.pvol;}return 0;}
+enum{ORDER_TYPE_BUY=0,ORDER_TYPE_SELL=1}; inline bool OrderCalcProfit(int t,string,double v,double a,double b,double&p){p=(t==0?b-a:a-b)*v*S.contract;return true;}
 inline int OrdersTotal(){return S.ord;} inline ulong OrderGetTicket(int){return S.ord?S.oid:0;} inline string OrderGetString(int){return _Symbol;} inline long OrderGetInteger(int){return g_magic;} inline bool OrderSelect(ulong t){return S.ord&&S.oid==t;}
 enum{DEAL_PROFIT,DEAL_SWAP,DEAL_COMMISSION,DEAL_ENTRY,DEAL_ENTRY_IN=0,DEAL_ENTRY_OUT=1,DEAL_PRICE=20,DEAL_VOLUME,DEAL_REASON,DEAL_TYPE,DEAL_MAGIC,DEAL_SYMBOL,DEAL_REASON_SL=4,DEAL_REASON_TP=5,DEAL_TYPE_BUY=0,DEAL_TYPE_SELL=1};
 inline bool HistorySelectByPosition(ulong id){S.sel.clear();for(int i=(int)S.deals.size()-1;i>=0&&i>(int)S.deals.size()-50;i--)if(S.deals[i].pos==id)S.sel.push_back(S.deals[i]);return !S.sel.empty();}

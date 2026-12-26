@@ -2,6 +2,31 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v5.00 (27/12/2026)
+
+Thêm
+- Mô hình `PAIR_PREOPEN` cho NAS100, khung M1: vùng 8:30-9:30 New York, sau 9:30 nến M1 đóng ngoài vùng thì vào theo chiều phá. Input `InpPreRange`, `InpPreLast`, `InpPreMaxADR`.
+- Vốn mỗi lệnh theo Kelly: `InpSizing`, `InpKellyFrac`, `InpKellyMaxPct`, `InpKellyN0`. Mỗi phân tích ghi thêm dòng VỐN: lợi thế ước tính, phần còn được lỗ, độ lệch so với số đo.
+- `InpMaxOpenRisk = 1.5`: tổng rủi ro đang mở của mọi biểu đồ chạy bot này.
+
+Đổi
+- `InpSizing = SIZE_KELLY` là mặc định. `InpRiskPct` chỉ có tác dụng khi chọn `SIZE_FIXED`.
+- `InpMaxLot` từ 5 lên 50, để không cắt cỡ lệnh US500.
+
+Kết quả mô phỏng 2010-2026
+- Trước giờ mở cửa: 3.372 lệnh, +0,12R mỗi lệnh (2010-2018 +0,10R, 2019-2022 +0,18R, 2023-2026 +0,10R).
+- Bộ 6 biểu đồ: 15,2 lệnh mỗi tuần, 97R mỗi năm. Sụt lớn nhất khi cộng R ngang nhau tăng từ 26R lên 47R; với Kelly, mức sụt 95% chỉ từ 6,4% lên 6,8%.
+
+Đã thử và loại
+- 624 tổ hợp khung giờ, khung nến M1-M5 và bộ lọc theo lời ICT: nhóm tốt nhất 2010-2018 (+0,19R) còn -0,01R ở 2023-2026.
+- ICT 10h khung M2, vùng nhiễu xét mỗi 5-15 phút, vào lại lần hai, đánh lấp khoảng trống mở cửa.
+
+Đối chiếu với MT5
+- Bốn báo cáo 2026 của bản 4.10: 374/374 lệnh cùng ngày cùng chiều với mô phỏng.
+
+Tương thích
+- `InpSizing = SIZE_FIXED` thì mọi lệnh của 6 biểu đồ cũ giống hệt v4.10.
+
 ## v4.10 (26/12/2026)
 
 Thêm

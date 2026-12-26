@@ -2,7 +2,7 @@
 
 EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành văn bản, kể cả lệnh bị bỏ qua, rồi tự chấm lại khi có kết quả.
 
-**Trạng thái:** v4.10, đang chờ backtest lại trong MT5. Bản 4.00 đã biên dịch và chạy được. Chưa dùng với tiền thật.
+**Trạng thái:** v5.00, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
 
 ## Mô hình theo mã
 
@@ -11,8 +11,9 @@ EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành 
 | XAUUSD | Phá vùng Á, lọc theo nến D1 | Mặc định |
 | USDJPY | Phá vùng Á | Mặc định |
 | NAS100 / USTEC | Vùng nhiễu, lọc khoảng trống mở cửa | Mặc định |
-| NAS100 / USTEC | ICT 10h | Biểu đồ thứ hai, `InpPair = PAIR_ICT_10H` |
-| NAS100 / USTEC | CRT + ABS | Biểu đồ thứ ba, `InpPair = PAIR_CRT_ABS`, chỉ chạy ảo |
+| NAS100 / USTEC | Phá vùng trước giờ mở cửa (M1) | Biểu đồ thứ hai, `InpPair = PAIR_PREOPEN` |
+| NAS100 / USTEC | ICT 10h | Biểu đồ thứ ba, `InpPair = PAIR_ICT_10H` |
+| NAS100 / USTEC | CRT + ABS | Tùy chọn, `InpPair = PAIR_CRT_ABS`, chỉ chạy ảo |
 | SP500 / US500 | ICT 10h | Mặc định |
 
 Mã khác chỉ được phân tích và theo dõi ảo.
@@ -26,10 +27,29 @@ R là số tiền rủi ro của một lệnh. Đã trừ spread và trượt gi
 | v2.00: ICT 10h | 0,7 | 12% | 7 | 27R |
 | v3.00: 4 biểu đồ | 8,5 | 99,5% | 45 | 30R |
 | v4.00: 5 biểu đồ | 12,1 | 99,5% | 70 | 32R |
-| **v4.10: 5 biểu đồ (đề xuất)** | **11,2** | **99,4%** | **71** | **26R** |
-| v4.10: 4 biểu đồ, không vàng (vốn nhỏ) | 7,5 | 98,4% | 40 | 45R |
+| v4.10: 5 biểu đồ | 11,2 | 99,4% | 71 | 26R |
+| **v5.00: 6 biểu đồ (đề xuất)** | **15,2** | **99,9%** | **97** | **47R** |
+| v5.00: 5 biểu đồ, không vàng (vốn nhỏ) | 11,6 | 99,9% | 65 | 49R |
 
-Mô phỏng chạy chính mã EA qua lớp giả lập trong `simulator/`, không phải Strategy Tester. Đã đối chiếu với một lần chạy MT5 thật: trùng 106/106 ngày, tương quan 0,99. Kết quả thật nhiều khả năng thấp hơn.
+Mô phỏng chạy chính mã EA qua lớp giả lập trong `simulator/`, không phải Strategy Tester. Đã đối chiếu với năm lần chạy Strategy Tester: mọi lệnh cùng ngày, cùng chiều, tương quan R từ 0,94 đến 1,00. Kết quả thật nhiều khả năng thấp hơn.
+
+## Vốn mỗi lệnh
+
+Mặc định `InpSizing = SIZE_KELLY`:
+
+`cỡ lệnh = InpKellyFrac × lợi thế / E[R²] × phần vốn còn được phép lỗ`
+
+- Lợi thế ban đầu là số đo 16 năm chia đôi, sau đó tự cập nhật theo nhật ký.
+- Phần được phép lỗ là khoảng cách tới sàn `InpTotalDDPct`. Đang lãi thì không tăng quá mức ban đầu.
+- Lợi thế về 0 thì bot chuyển sang lệnh ảo.
+
+Mô phỏng 179 giai đoạn 12 tháng, 6 biểu đồ chung một tài khoản:
+
+| Cách tính vốn | Lãi giữa | Sụt vốn, mức 95% | Chạm -8% |
+|---|---|---|---|
+| Cố định 0,25% | +26% | 11,0% | 1% |
+| Cố định 1% | +102% | 30,6% | 41% |
+| **Kelly (mặc định)** | **+23%** | **6,8%** | **0%** |
 
 ## Cài đặt
 
@@ -56,7 +76,7 @@ Strategy Tester dùng lịch phiên hiện tại của sàn cho cả giai đoạ
 ./simulator/test.sh
 ```
 
-Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 7 điều kiện. Nó kiểm mã, không đo lợi thế.
+Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 11 điều kiện. Nó kiểm mã, không đo lợi thế.
 
 Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ket_qua bp=0.5 slipbp=0.5`. Mỗi dòng gồm `giờ_UTC(giây),mở,cao,thấp,đóng,khối_lượng`.
 
@@ -64,4 +84,4 @@ Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ke
 
 1. Sửa mã, tăng `#property version`, ghi vào `CHANGELOG.md`.
 2. Chạy `./simulator/test.sh`. Tắt phần mới thì kết quả phải giống hệt bản cũ.
-3. Commit rồi gắn tag, ví dụ `git tag -a v4.10 -m "v4.10"`.
+3. Commit rồi gắn tag, ví dụ `git tag -a v5.00 -m "v5.00"`.

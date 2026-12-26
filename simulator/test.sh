@@ -5,13 +5,18 @@ cd "$(dirname "$0")"
 ./build.sh
 mkdir -p out
 python3 make_sample.py out/sample.csv 2000 2
-OPT="bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=0 InpDailyLossPct=0 InpMaxLot=5000 InpRiskPct=0.25"
+python3 make_sample.py out/sample_m1.csv 20000 2 1 1
+OPT="bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=0 InpDailyLossPct=0 InpMaxLot=5000 InpSizing=0 InpRiskPct=0.25"
 ./bot out/sample.csv sym=XAUUSD out=out/xau $OPT
 ./bot out/sample.csv sym=XAUUSD out=out/xau_restart restart=1000 live=1 InpServerTZ=1 $OPT   # chế độ chạy thật: đọc lại nhật ký khi khởi động
 ./bot out/sample.csv sym=NAS100 out=out/nas $OPT
 ./bot out/sample.csv sym=NAS100 InpPair=8 out=out/crtabs $OPT
 ./bot out/sample.csv sym=EURUSD out=out/eur InpPair=5 $OPT
 ./bot out/sample.csv sym=NAS100 sess=2 out=out/nas_le $OPT   # lịch phiên Giáng sinh
+./bot out/sample_m1.csv sym=NAS100 InpPair=9 contract=1 out=out/pre $OPT
+./bot out/sample_m1.csv sym=NAS100 InpPair=9 contract=1 out=out/pre_restart restart=997 live=1 InpServerTZ=1 $OPT
+./bot out/sample.csv sym=XAUUSD out=out/kelly bp=0.5 slipbp=0.5 bal=100000 InpDailyLossPct=0   # Kelly mặc định
+./bot out/sample_m1.csv sym=NAS100 InpPair=9 contract=1 out=out/kelly0 bp=9 slipbp=5 bal=100000 InpMaxCostR=9 InpKellyN0=20 InpDailyLossPct=0   # phí quá cao, lợi thế phải về 0
 ok() { echo "ĐẠT  $1"; }; bad() { echo "LỖI  $1"; exit 1; }
 n() { grep -c "$2" "$1" || true; }
 [ "$(n out/xau.csv '^KETQUA')" -gt 100 ] && ok "có lệnh phá vùng Á" || bad "không có lệnh phá vùng Á"
@@ -22,3 +27,8 @@ a=$(grep '^KETQUA' out/xau.csv | cut -d';' -f2-5 | sort | md5sum); b=$(grep '^KE
 [ "$a" = "$b" ] && ok "tắt mở giữa chừng cho cùng kết quả" || bad "tắt mở giữa chừng làm đổi kết quả"
 [ "$(n out/nas.csv 'SL chạy theo')" -gt 0 ] && [ "$(n out/xau.csv 'SL về entry')" -gt 0 ] && ok "dời SL hoạt động" || bad "không thấy lệnh nào dời SL"
 [ "$(grep '^KETQUA' out/nas_le.csv | grep ';THAT;' | grep -c 'sang phiên mới')" -eq 0 ] && ok "lịch lễ không làm treo lệnh" || bad "lệnh bị treo qua ngày nghỉ"
+[ "$(n out/pre.csv ';THAT;')" -gt 100 ] && ok "có lệnh phá vùng trước giờ mở cửa (M1)" || bad "không có lệnh trước giờ mở cửa"
+a=$(grep '^KETQUA' out/pre.csv | cut -d';' -f2-5 | sort | md5sum); b=$(grep '^KETQUA' out/pre_restart.csv | cut -d';' -f2-5 | sort | md5sum)
+[ "$a" = "$b" ] && ok "khung M1: tắt mở giữa chừng cho cùng kết quả" || bad "khung M1: tắt mở làm đổi kết quả"
+awk -F';' '/^PHANTICH/ && $6=="VAOLENH" && $28+0>510 {x=1} END{exit x}' out/kelly.csv && ok "Kelly không vượt trần 0,5% vốn" || bad "Kelly vượt trần"
+[ "$(n out/kelly0.csv 'Kelly = 0')" -gt 0 ] && ok "hết lợi thế thì chuyển sang lệnh ảo" || bad "hết lợi thế mà vẫn vào lệnh thật"

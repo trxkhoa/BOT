@@ -13,3 +13,7 @@ Lưu lại để biết từng con số được đo thế nào. Các script Pyt
 | `mt5_*.py` | Đọc báo cáo Strategy Tester và so với mô phỏng |
 | `final5.py`, `cap.py` | Gộp biểu đồ v4.10, tính cho vốn nhỏ |
 | `final4.py` | Gộp các biểu đồ, mô phỏng luật quỹ |
+| `v5/n1.py` đến `v5/n9.py`, `v5/lib7.py`, `v5/judas.py` | Khoảng trống mở cửa, macro, khung nhỏ, phá vùng trước giờ mở cửa (v5.00) |
+| `v5/kelsim.cpp`, `v5/kelport2.py`, `v5/kel4.py` | Kelly: lấy lại mẫu, 6 biểu đồ chung một tài khoản |
+| `v5/real.py` | Áp các cách tính vốn lên lệnh trong báo cáo MT5 |
+| `v5/final7.py` | Gộp biểu đồ v5.00 |
