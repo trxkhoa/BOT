@@ -1,0 +1,8 @@
+bo_bieu_do,lenh_moi_tuan,ngay_co_lenh,TB_moi_lenh_R,R_moi_nam,R_moi_nam_tu_2023,sut_lon_nhat_R,chuoi_thua,thang_am
+Bản 2.00: chỉ ICT 10h,0.7,0.119,0.181,6.9,10.5,27.4,12,0.427
+"Bản 3.00: bộ 4 biểu đồ, chưa lọc",8.5,0.995,0.103,45.4,39.0,30.5,15,0.365
+"Chỉ vàng, có lọc D1",3.7,0.74,0.16,30.5,24.5,21.9,18,0.385
+"Bộ 4 biểu đồ, có lọc, không USDJPY",7.2,0.901,0.13,49.2,42.3,25.0,13,0.328
+"Bộ 5 biểu đồ, có lọc (đề xuất)",12.1,0.995,0.111,69.7,61.2,31.9,15,0.271
+Bộ 5 cộng CRT+ABS nếu bật lệnh thật,12.7,0.996,0.12,79.5,62.8,33.8,16,0.286
+"Vốn nhỏ: USDJPY, NAS100, SP500 (không vàng)",8.4,0.987,0.089,39.2,36.7,44.7,11,0.318
