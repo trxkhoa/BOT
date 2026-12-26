@@ -1,0 +1,8 @@
+*.ex5
+*.bin
+*.pkl
+__pycache__/
+simulator/bot
+simulator/bot.cpp
+simulator/out/
+data/

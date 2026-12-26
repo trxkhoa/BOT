@@ -1,0 +1,3 @@
+# MetaEditor cần giữ nguyên BOM và CRLF
+*.mq5 -text diff
+*.xlsx binary
