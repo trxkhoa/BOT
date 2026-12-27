@@ -79,10 +79,11 @@ inline bool SymbolInfoSessionTrade(string,ENUM_DAY_OF_WEEK w,int k,datetime&a,da
 inline bool SessOpen(){ if(!S.sess) return true; MqlDateTime d;TimeToStruct(S.now,d);long long n=d.hour*3600+d.min*60+d.sec;datetime a,b;for(int k=0;k<3;k++){if(!SymbolInfoSessionTrade(_Symbol,(ENUM_DAY_OF_WEEK)d.day_of_week,k,a,b))break;if(n>=a.v&&n<b.v)return true;}return false;}
 enum{ACCOUNT_BALANCE,ACCOUNT_EQUITY,ACCOUNT_CURRENCY,ACCOUNT_LOGIN};
 inline double AccountInfoDouble(int p){return p==ACCOUNT_BALANCE?S.bal:S.eq();} inline string AccountInfoString(int){return "USD";} inline long AccountInfoInteger(int){return 1;}
+inline int G_MAXBARS=100000; enum{TERMINAL_MAXBARS}; inline long long TerminalInfoInteger(int){return G_MAXBARS;}
 enum{MQL_TESTER,MQL_OPTIMIZATION}; inline int MQLInfoInteger(int p){return p==MQL_TESTER?S.tester:0;}
 inline datetime TimeCurrent(){return S.now;} inline datetime TimeTradeServer(){return S.now;} inline datetime TimeGMT(){return datetime(S.now.v-S.srvshift);}
 inline datetime iTime(string,ENUM_TIMEFRAMES,int k){int i=S.cur-k;return i>=0?S.bars[i].time:datetime(0);}
-inline int CopyRates(string,ENUM_TIMEFRAMES,datetime a,datetime b,Arr<MqlRates>&r){r.a.clear();auto lo=std::lower_bound(S.bars.begin(),S.bars.begin()+S.cur+1,a.v,[](const MqlRates&x,long long v){return x.time.v<v;});for(auto it=lo;it!=S.bars.begin()+S.cur+1&&it->time.v<=b.v;++it)r.a.push_back(*it);return (int)r.a.size();}
+inline int CopyRates(string,ENUM_TIMEFRAMES,datetime a,datetime b,Arr<MqlRates>&r){r.a.clear();auto lo=std::lower_bound(S.bars.begin(),S.bars.begin()+S.cur+1,a.v,[](const MqlRates&x,long long v){return x.time.v<v;});if(G_MAXBARS>0&&(S.bars.begin()+S.cur)-lo>=G_MAXBARS)return -1;/* như MT5: xin quá Max bars in chart */for(auto it=lo;it!=S.bars.begin()+S.cur+1&&it->time.v<=b.v;++it)r.a.push_back(*it);return (int)r.a.size();}
 enum{POSITION_SYMBOL,POSITION_MAGIC,POSITION_IDENTIFIER,POSITION_PRICE_OPEN,POSITION_PRICE_CURRENT,POSITION_TICKET,POSITION_TP,POSITION_SL,POSITION_VOLUME,POSITION_TYPE,POSITION_TIME,POSITION_TYPE_BUY=0,POSITION_TYPE_SELL=1};
 enum{ORDER_SYMBOL,ORDER_MAGIC};
 extern long g_magic;

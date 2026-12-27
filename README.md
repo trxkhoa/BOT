@@ -2,7 +2,7 @@
 
 EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành văn bản, kể cả lệnh bị bỏ qua, rồi tự chấm lại khi có kết quả.
 
-**Trạng thái:** v5.30, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
+**Trạng thái:** v5.40, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
 
 ## Mô hình theo mã
 
@@ -22,9 +22,25 @@ EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành 
 
 Mã khác chỉ được phân tích và theo dõi ảo. Trong Strategy Tester có thể đặt `InpTestedOnly = false` để thử cặp khác.
 
-## SL và TP
+## Cách thoát lệnh
 
-Mọi lệnh gửi lên sàn đều có SL và TP. TP lấy từ mốc của chính phương pháp (nhóm input 2B): độ rộng vùng Á, biên độ ngày trung bình, giữa hoặc phía đối diện của ngày trước. Bảng đầy đủ ở [CHANGELOG](CHANGELOG.md).
+Input đầu tiên, `InpExit`, chọn một trong ba cách. Khối lượng luôn tính theo Kelly.
+
+| `InpExit` | TP | Sau khi vào lệnh | R mỗi năm | Tỷ lệ thắng | Sụt lớn nhất | Kelly 10.000 USD: lãi giữa |
+|---|---|---|---|---|---|---|
+| 0. Theo phương pháp (v5.30) | Mốc của phương pháp | Dời SL, vùng nhiễu thoát sớm | 164 | 44% | 62R | +40% |
+| **1. Đặt rồi để yên (mặc định)** | **Vùng thanh khoản** | **Không đụng tới** | **154** | **41%** | **64R** | **+29%** |
+| 2. Thanh khoản, có dời SL | Vùng thanh khoản | Dời SL như v5.30 | 155 | 44% | 52R | +36% |
+
+Vùng thanh khoản là đỉnh/đáy ngày, đỉnh/đáy tuần hoặc swing H1 chưa bị quét, cách entry từ 3R. Bot ưu tiên vùng xa nhất còn trong tầm một biên độ ngày; không có thì lấy vùng gần nhất ngoài tầm đó. Phía trước trống (17% số lệnh) thì dùng mốc của phương pháp.
+
+- Khoảng 5,5% số lệnh chạm TP. 47% thoát ở SL, phần còn lại đóng khi hết phiên.
+- TP ở thanh khoản tốt hơn TP cùng khoảng cách đặt ở chỗ khác, nhưng chênh ít (t-stat gộp 12,2 so với 11,9).
+- Mọi chế độ vẫn đóng lệnh lúc hết phiên và khi chạm giới hạn lỗ của quỹ.
+
+## SL và TP theo phương pháp
+
+Mọi lệnh gửi lên sàn đều có SL và TP. SL giống nhau ở cả ba chế độ. Với `InpExit = 0`, TP lấy từ mốc của chính phương pháp (nhóm input 2B): độ rộng vùng Á, biên độ ngày trung bình, giữa hoặc phía đối diện của ngày trước. Bảng đầy đủ ở [CHANGELOG](CHANGELOG.md).
 
 Mốc tốt nhất khi đo nằm xa, nên chỉ khoảng 5% số lệnh chạm TP. Phần còn lại thoát ở SL, ở entry hoặc cuối phiên.
 
@@ -32,7 +48,7 @@ Mốc tốt nhất khi đo nằm xa, nên chỉ khoảng 5% số lệnh chạm T
 |---|---|---|---|
 | Gần (1 lần vùng, 1R...) | 37% | 49% | 83 |
 | Vừa (3 lần vùng, 1,5R...) | 13% | 45% | 134 |
-| **Mặc định của v5.30** | **5%** | **44%** | **164** |
+| **Mốc của v5.30** | **5%** | **44%** | **164** |
 
 ## Nhãn SMC / ICT
 
@@ -59,7 +75,9 @@ R là số tiền rủi ro của một lệnh. Đã trừ spread và trượt gi
 | v5.20: 9 biểu đồ, thêm SMC trên NAS100 và US500 | 18,3 | 100% | 139 | 52R |
 | v5.20: 10 biểu đồ, thêm cả SMC trên vàng | 21,4 | 100% | 170 | 65R |
 | v5.30: 9 biểu đồ, không có SMC trên vàng | 18,3 | 100% | 131 | 45R |
-| **v5.30: 10 biểu đồ, mọi lệnh có TP (vốn từ 10.000 USD)** | **21,4** | **100%** | **164** | **62R** |
+| v5.30: 10 biểu đồ, mọi lệnh có TP | 21,4 | 100% | 164 | 62R |
+| v5.40: 9 biểu đồ, để yên, không có SMC trên vàng | 18,3 | 100% | 124 | 57R |
+| **v5.40: 10 biểu đồ, để yên (vốn từ 10.000 USD)** | **21,4** | **100%** | **154** | **64R** |
 
 SMC thắng 20-30% số lệnh, vài lệnh dài gánh phần còn lại. Ba biểu đồ SMC cộng lại lỗ 45R năm 2024 và 15R năm 2025.
 
@@ -110,7 +128,7 @@ Strategy Tester dùng lịch phiên hiện tại của sàn cho cả giai đoạ
 ./simulator/test.sh
 ```
 
-Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 24 điều kiện. Nó kiểm mã, không đo lợi thế.
+Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 29 điều kiện. Nó kiểm mã, không đo lợi thế.
 
 Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ket_qua bp=0.5 slipbp=0.5`. Mỗi dòng gồm `giờ_UTC(giây),mở,cao,thấp,đóng,khối_lượng`.
 
@@ -118,4 +136,4 @@ Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ke
 
 1. Sửa mã, tăng `#property version`, ghi vào `CHANGELOG.md`.
 2. Chạy `./simulator/test.sh`. Tắt phần mới thì kết quả phải giống hệt bản cũ.
-3. Commit rồi gắn tag, ví dụ `git tag -a v5.30 -m "v5.30"`.
+3. Commit rồi gắn tag, ví dụ `git tag -a v5.40 -m "v5.40"`.

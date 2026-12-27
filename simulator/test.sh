@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 mkdir -p out
 python3 make_sample.py out/sample.csv 2000 2
 python3 make_sample.py out/sample_m1.csv 20000 2 1 1
-OPT="bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=0 InpDailyLossPct=0 InpMaxLot=5000 InpSizing=0 InpRiskPct=0.25"
+OPT="bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=0 InpDailyLossPct=0 InpMaxLot=5000 InpSizing=0 InpRiskPct=0.25 InpExit=0"   # InpExit=0: cách thoát lệnh của bản 5.30
+HOLD="${OPT/InpExit=0/InpExit=1}"; LIQM="${OPT/InpExit=0/InpExit=2}"
 ./bot out/sample.csv sym=XAUUSD out=out/xau $OPT
 ./bot out/sample.csv sym=XAUUSD out=out/xau_restart restart=1000 live=1 InpServerTZ=1 $OPT   # chế độ chạy thật: đọc lại nhật ký khi khởi động
 ./bot out/sample.csv sym=NAS100 out=out/nas $OPT
@@ -28,6 +29,13 @@ SMC="InpPair=11 contract=1"
 ./bot out/sample_m1.csv sym=US500 $SMC out=out/smc_s $OPT
 ./bot out/sample_m1.csv sym=EURUSD contract=1 out=out/smc_e $OPT
 ./bot out/sample.csv sym=XAUUSD out=out/notp InpTPAsia=0 $OPT   # tắt TP để so với bản cũ
+./bot out/sample.csv sym=XAUUSD out=out/yen_xau $HOLD   # đặt rồi để yên, TP ở vùng thanh khoản
+./bot out/sample.csv sym=XAUUSD out=out/yen_xau_restart restart=1000 live=1 InpServerTZ=1 $HOLD
+./bot out/sample.csv sym=NAS100 out=out/yen_nas $HOLD
+./bot out/sample_m1.csv sym=NAS100 InpPair=9 contract=1 out=out/yen_pre $HOLD
+./bot out/sample_m1.csv sym=XAUUSD $SMC out=out/yen_smc $HOLD
+./bot out/sample_m1.csv sym=XAUUSD $SMC out=out/yen_smc_restart restart=997 live=1 InpServerTZ=1 $HOLD
+./bot out/sample.csv sym=XAUUSD out=out/tk_xau $LIQM   # TP ở vùng thanh khoản, vẫn dời SL
 ok() { echo "ĐẠT  $1"; }; bad() { echo "LỖI  $1"; exit 1; }
 n() { grep -c "$2" "$1" || true; }
 [ "$(n out/xau.csv '^KETQUA')" -gt 100 ] && ok "có lệnh phá vùng Á" || bad "không có lệnh phá vùng Á"
@@ -59,3 +67,11 @@ done
 python3 check_labels.py out/*.csv && ok "mọi lệnh có nhãn SMC hoặc ICT" || bad "có lệnh thiếu nhãn"
 python3 check_tp.py out/*.csv && ok "mọi lệnh thật có TP đúng phía, không gần hơn 1R" || bad "có lệnh thiếu TP"
 [ "$(grep '^KETQUA' out/notp.csv | grep -c ';TP;')" -eq 0 ] && [ "$(n out/notp.csv '^KETQUA')" -gt 100 ] && ok "tắt được TP để so với bản cũ" || bad "InpTPAsia = 0 mà vẫn chạm TP"
+[ "$(cat out/yen_*.csv | grep -c 'SL về entry\|SL chạy theo\|quay lại vùng nhiễu')" -eq 0 ] && [ "$(cat out/yen_*.csv | grep -c '^KETQUA')" -gt 1000 ] && ok "để yên: không lệnh nào bị dời SL hay thoát sớm" || bad "để yên mà vẫn can thiệp"
+S=out/sample.csv; M=out/sample_m1.csv
+python3 check_liq.py $S out/yen_xau.csv $S out/yen_nas.csv $M out/yen_pre.csv $M out/yen_smc.csv $S out/tk_xau.csv && ok "TP thanh khoản đúng bằng đỉnh/đáy có thật, chưa bị quét" || bad "TP thanh khoản sai mức"
+for k in xau smc; do
+a=$(grep '^KETQUA' out/yen_$k.csv | cut -d';' -f2,3,5,6,7,10 | sort | md5sum); b=$(grep '^KETQUA' out/yen_${k}_restart.csv | cut -d';' -f2,3,5,6,7,10 | sort | md5sum)
+[ "$a" = "$b" ] && ok "để yên ($k): tắt mở giữa chừng cho cùng kết quả" || bad "để yên ($k): tắt mở làm đổi kết quả"
+done
+[ "$(n out/tk_xau.csv 'SL về entry')" -gt 0 ] && ok "chế độ thanh khoản có dời SL hoạt động" || bad "chế độ 2 không dời SL"

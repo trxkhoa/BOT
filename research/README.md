@@ -34,3 +34,8 @@ Lưu lại để biết từng con số được đo thế nào. Các script Pyt
 | `v53/cmp53.py`, `v53/ext.py` | So v5.20 với v5.30, nguồn Oanda, phí gấp đôi, giá ngẫu nhiên, khởi động lại |
 | `v53/run53.sh`, `v53/extra53.sh`, `v53/reg53.sh` | Các lệnh chạy bot: 10 biểu đồ, phép thử phụ, đối chiếu với bản cũ |
 | `v53/final10.py`, `v53/var53.py`, `v53/kel10.py`, `v53/propX10.cpp`, `v53/prop10.py` | Gộp biểu đồ, TP gần/vừa/xa, Kelly, thi quỹ v5.30 |
+| `v54/Q.py`, `v54/q1.py`, `v54/q2.py`, `v54/q3.py` | Bản đồ thanh khoản, so các cách chọn vùng làm TP, để yên và có dời SL (v5.40). Cần các tệp trong `v53/` |
+| `v54/q4.py`, `v54/q5.py` | Kelly theo RR; TP ở thanh khoản so với TP cùng khoảng cách đặt ngẫu nhiên |
+| `v54/q6.py`, `v54/q7.py`, `v54/q8.py` | Thử lại mức SL khi để yên, bảng tổng hợp |
+| `v54/cmp54.py`, `v54/ext11.py`, `v54/reg54.sh` | So bot với bản phát lại, các phép thử phụ, đối chiếu với v5.30 |
+| `v54/final11.py`, `v54/prior11.py`, `v54/kel11.py`, `v54/kf11.py`, `v54/prop11.py`, `v54/propX11.cpp` | Gộp biểu đồ, Kelly, thi quỹ cho ba cách thoát lệnh |

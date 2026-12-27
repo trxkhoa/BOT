@@ -2,6 +2,38 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v5.40 (27/12/2026)
+
+Thêm
+- `InpExit`, một công tắc cho cách thoát lệnh: 0 = như v5.30, 1 = đặt rồi để yên (mặc định), 2 = TP ở vùng thanh khoản, vẫn dời SL.
+- Bản đồ thanh khoản: đỉnh/đáy của 60 phiên, đỉnh/đáy tuần, swing H1 trong 240 giờ, chỉ giữ mức chưa bị quét. Input `InpLiqMinR`, `InpLiqMaxADR`, `InpLiqDays`, `InpLiqH1`.
+- Nhật ký ghi các vùng thanh khoản phía trước và vùng được chọn làm TP. Tệp dữ liệu thêm cột `moc_tp`.
+- Mỗi cách thoát lệnh có tệp nhật ký và số đo ban đầu cho Kelly riêng.
+- `simulator/check_liq.py`: đối chiếu từng TP với nến gốc.
+
+Đổi
+- Mặc định không còn dời SL và không thoát sớm. Muốn như cũ: `InpExit = 0`.
+- Nạp 120 ngày lịch sử khi dùng vùng thanh khoản, tự giảm để không vượt "Max bars in chart" của MT5 (xin quá thì `CopyRates` trả về -1). Bot in số phiên đã nạp lúc khởi động.
+
+Kết quả mô phỏng 2010-11/2026, 10 biểu đồ
+
+| Cách thoát | Chạm TP | Thắng | R mỗi năm | t-stat | Sụt lớn nhất | Chuỗi thua | Kelly 10.000 USD: lãi giữa / sụt mức 95% |
+|---|---|---|---|---|---|---|---|
+| 0. Theo phương pháp | 5,1% | 44% | 164 | 9,6 | 62R | 14 | +40% / 8,2% |
+| 1. Đặt rồi để yên | 5,5% | 41% | 154 | 9,0 | 64R | 25 | +29% / 8,1% |
+| 2. Thanh khoản, có dời SL | 5,2% | 44% | 155 | 9,6 | 52R | 15 | +36% / 7,7% |
+
+Kiểm tra
+- `InpExit = 0` giống hệt v5.30 ở 11 lần chạy, có cả Kelly.
+- 21.043 mức TP do bot chọn: 0 mức sai khi đối chiếu với nến gốc.
+- Bot và bản phát lại viết riêng: 18.647 lệnh, lệch trung bình 0,05R.
+
+Đã thử và loại
+- TP ở vùng thanh khoản gần nhất từ 1R: chạm TP 19% nhưng lãi mỗi năm giảm khoảng một phần tư.
+- Kelly đổi theo RR của từng lệnh: vốn tăng chậm hơn khoảng 8% ở 2019-2026.
+- Bỏ lệnh NAS100 khi phía trước không còn thanh khoản: tốt ở 2010-2018, ngược lại ở 2023-2026.
+- Giữ lệnh qua ngày tới khi chạm SL hoặc TP: chỉ USDJPY và lệnh bán giờ chốt khá hơn.
+
 ## v5.30 (27/12/2026)
 
 Thêm
