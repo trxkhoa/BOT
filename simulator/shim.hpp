@@ -38,6 +38,7 @@ inline string DoubleToString(double v,int d=8){char b[64];sprintf(b,"%.*f",d,v);
 inline string IntegerToString(long long v){return string(std::to_string(v));}
 inline long long StringToInteger(const string&s){return atoll(s.s.c_str());}
 inline double StringToDouble(const string&s){return atof(s.s.c_str());}
+inline string StringSubstr(const string&s,int a,int n=-1){ if(a>=(int)s.s.size())return string(""); return string(n<0?s.s.substr(a):s.s.substr(a,n)); }
 inline int StringSplit(const string&s,ushort c,Arr<string>&r){r.a.clear();if(s.s.empty())return 0;size_t p=0;while(true){size_t q=s.s.find((char)c,p);r.a.push_back(string(s.s.substr(p,q==std::string::npos?q:q-p)));if(q==std::string::npos)break;p=q+1;}return (int)r.a.size();}
 inline int StringReplace(string&s,const string&a,const string&b){int n=0;size_t p=0;while((p=s.s.find(a.s,p))!=std::string::npos){s.s.replace(p,a.s.size(),b.s);p+=b.s.size();n++;}return n;}
 inline string ShortToString(ushort c){ if(c==0xFEFF) return string("\xEF\xBB\xBF"); char b[2]={(char)c,0}; return string(b);}
@@ -113,7 +114,8 @@ struct CTrade{uint rc=0;ulong o=0;void SetExpertMagicNumber(long){}void SetDevia
 // ---- lịch, đồ họa: chỉ để kiểm tra cú pháp
 struct MqlCalendarValue{ulong event_id;};struct MqlCalendarEvent{int importance;};enum{CALENDAR_IMPORTANCE_HIGH=3};
 inline bool CalendarValueHistory(Arr<MqlCalendarValue>&v,datetime,datetime,const char*,string){v.a.clear();return true;} inline bool CalendarEventById(ulong,MqlCalendarEvent&){return false;}
-enum{OBJ_HLINE,OBJPROP_PRICE,OBJPROP_COLOR,OBJPROP_STYLE,STYLE_DOT,clrDodgerBlue,clrTomato,clrMediumSeaGreen};
+enum{OBJ_HLINE,OBJPROP_PRICE,OBJPROP_COLOR,OBJPROP_STYLE,STYLE_DOT,clrDodgerBlue,clrTomato,clrMediumSeaGreen,OBJ_TEXT,OBJPROP_TEXT,OBJPROP_FONTSIZE,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER,ANCHOR_LEFT_LOWER,clrDeepSkyBlue,clrOrange};
+inline bool ObjectSetString(long,string,int,string){return true;}
 inline int ObjectFind(long,string){return -1;}inline bool ObjectCreate(long,string,int,int,datetime,double){return true;}inline bool ObjectSetDouble(long,string,int,double){return true;}inline bool ObjectSetInteger(long,string,int,long){return true;}inline int ObjectsDeleteAll(long,string){return 0;}
 inline void Comment(string){}
 inline std::string pstr(const string&s){return s.s;}inline std::string pstr(const char*s){return s;}inline std::string pstr(long long v){return std::to_string(v);}inline std::string pstr(int v){return std::to_string(v);}inline std::string pstr(double v){return std::to_string(v);}inline std::string pstr(uint v){return std::to_string(v);}

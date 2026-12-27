@@ -20,6 +20,13 @@ OPT="bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=0 InpDailyLossPct=0 InpMaxLot=50
 ./bot out/sample_m1.csv sym=USDJPY InpPair=10 contract=1 out=out/fix $OPT
 ./bot out/sample_m1.csv sym=USDJPY InpPair=10 contract=1 out=out/fix_restart restart=997 live=1 InpServerTZ=1 $OPT
 ./bot out/sample_m1.csv sym=EURJPY contract=1 out=out/fix_ej $OPT
+SMC="InpPair=11 contract=1"
+./bot out/sample_m1.csv sym=XAUUSD $SMC out=out/smc_x $OPT
+./bot out/sample_m1.csv sym=XAUUSD $SMC out=out/smc_x_restart restart=997 live=1 InpServerTZ=1 $OPT
+./bot out/sample_m1.csv sym=NAS100 $SMC out=out/smc_n $OPT
+./bot out/sample_m1.csv sym=NAS100 $SMC out=out/smc_n_restart restart=997 live=1 InpServerTZ=1 $OPT
+./bot out/sample_m1.csv sym=US500 $SMC out=out/smc_s $OPT
+./bot out/sample_m1.csv sym=EURUSD contract=1 out=out/smc_e $OPT
 ok() { echo "ĐẠT  $1"; }; bad() { echo "LỖI  $1"; exit 1; }
 n() { grep -c "$2" "$1" || true; }
 [ "$(n out/xau.csv '^KETQUA')" -gt 100 ] && ok "có lệnh phá vùng Á" || bad "không có lệnh phá vùng Á"
@@ -40,3 +47,12 @@ awk -F';' '/^PHANTICH/ {split($2,a,"_"); h=a[2]; if(h!="00:00-M" && h!="09:55-B"
 [ "$(grep '^PHANTICH' out/fix_ej.csv | grep -c -- '-M;')" -eq 0 ] && [ "$(n out/fix_ej.csv ';THAT;')" -gt 30 ] && ok "EURJPY tự chọn mô hình giờ chốt và chỉ bán" || bad "EURJPY sai mô hình"
 a=$(grep '^KETQUA' out/fix.csv | cut -d';' -f2-5 | sort | md5sum); b=$(grep '^KETQUA' out/fix_restart.csv | cut -d';' -f2-5 | sort | md5sum)
 [ "$a" = "$b" ] && ok "giờ chốt Tokyo: tắt mở giữa chừng cho cùng kết quả" || bad "giờ chốt Tokyo: tắt mở làm đổi kết quả"
+[ "$(grep '^KETQUA' out/smc_x.csv | grep ';THAT;' | grep -c 'SMC2')" -gt 50 ] && [ "$(grep '^KETQUA' out/smc_x.csv | grep ';THAT;' | grep -c 'SMC1')" -eq 0 ] && ok "SMC trên vàng chạy thiết lập 2, 3" || bad "SMC trên vàng sai thiết lập"
+[ "$(grep '^KETQUA' out/smc_n.csv | grep ';THAT;' | grep -c 'SMC1')" -gt 10 ] && [ "$(grep '^KETQUA' out/smc_n.csv | grep ';THAT;' | grep -c 'SMC[23]')" -eq 0 ] && ok "SMC trên NAS100 chạy thiết lập 1" || bad "SMC trên NAS100 sai thiết lập"
+[ "$(grep '^KETQUA' out/smc_s.csv | grep ';THAT;' | grep -c -- '-B;')" -eq 0 ] && [ "$(grep '^KETQUA' out/smc_s.csv | grep -c -- '-B;')" -gt 0 ] && ok "SMC trên US500: lệnh bán chỉ chạy ảo" || bad "SMC trên US500 bán thật"
+[ "$(n out/smc_e.csv ';THAT;')" -eq 0 ] && [ "$(n out/smc_e.csv '^KETQUA.*SMC')" -gt 0 ] && ok "EURUSD: SMC chỉ chạy ảo" || bad "EURUSD vào lệnh thật"
+for k in x n; do   # R khi đọc lại từ nhật ký có thể lệch 0,001 vì làm tròn giá
+r() { grep '^KETQUA' $1 | cut -d';' -f2,3,5,6,7,10 | sort; }
+[ "$(r out/smc_$k.csv | md5sum)" = "$(r out/smc_${k}_restart.csv | md5sum)" ] && paste -d';' <(grep '^KETQUA' out/smc_$k.csv | sort | cut -d';' -f4) <(grep '^KETQUA' out/smc_${k}_restart.csv | sort | cut -d';' -f4) | awk -F';' '{d=$1-$2; if(d*d>0.000005) x=1} END{exit x}' && ok "SMC ($k): tắt mở giữa chừng cho cùng kết quả" || bad "SMC ($k): tắt mở làm đổi kết quả"
+done
+python3 check_labels.py out/*.csv && ok "mọi lệnh có nhãn SMC hoặc ICT" || bad "có lệnh thiếu nhãn"

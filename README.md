@@ -2,7 +2,7 @@
 
 EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành văn bản, kể cả lệnh bị bỏ qua, rồi tự chấm lại khi có kết quả.
 
-**Trạng thái:** v5.10, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
+**Trạng thái:** v5.20, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
 
 ## Mô hình theo mã
 
@@ -17,8 +17,18 @@ EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành 
 | NAS100 / USTEC | ICT 10h | Biểu đồ thứ ba, `InpPair = PAIR_ICT_10H` |
 | NAS100 / USTEC | CRT + ABS | Tùy chọn, `InpPair = PAIR_CRT_ABS`, chỉ chạy ảo |
 | SP500 / US500 | ICT 10h | Mặc định |
+| XAUUSD, NAS100, US500 | SMC (M1) | Biểu đồ thêm, `InpPair = PAIR_SMC`. US500 chỉ mua |
+| EURUSD | SMC (M1) | Mặc định, chỉ chạy ảo vì chưa có lợi thế sau phí |
 
 Mã khác chỉ được phân tích và theo dõi ảo. Trong Strategy Tester có thể đặt `InpTestedOnly = false` để thử cặp khác.
+
+## Nhãn SMC / ICT
+
+Mỗi lệnh có comment dạng `SMC | SMC2 PHACAUTRUC | S4 I2`: nhãn, mô hình, số điều kiện SMC và ICT đủ trên 5. Nhãn cũng hiện trên biểu đồ, trong nhật ký và CSV.
+
+- Lệnh từ ba thiết lập SMC mang nhãn SMC. Lệnh ICT 10h, C2/C3, CRT+ABS mang nhãn ICT.
+- Mô hình khác lấy bên có nhiều điều kiện hơn, bằng nhau thì ICT.
+- Nhãn không dự báo thắng thua: trên 5 mô hình, hai nhãn lệch nhau không quá 0,04R.
 
 ## Kết quả mô phỏng 2010-2026
 
@@ -32,8 +42,12 @@ R là số tiền rủi ro của một lệnh. Đã trừ spread và trượt gi
 | v4.10: 5 biểu đồ | 11,2 | 99,4% | 71 | 26R |
 | v5.00: 6 biểu đồ | 15,2 | 99,9% | 97 | 47R |
 | v5.00: 5 biểu đồ, không vàng (vốn nhỏ) | 11,6 | 99,9% | 65 | 49R |
-| **v5.10: 7 biểu đồ, thêm USDJPY giờ chốt (đề xuất)** | **17,4** | **99,9%** | **115** | **44R** |
+| v5.10: 7 biểu đồ, thêm USDJPY giờ chốt | 17,3 | 99,9% | 115 | 44R |
 | v5.10: 9 biểu đồ, thêm cả EURJPY và GBPJPY | 19,6 | 99,9% | 128 | 44R |
+| v5.20: 9 biểu đồ, thêm SMC trên NAS100 và US500 | 18,3 | 100% | 139 | 52R |
+| **v5.20: 10 biểu đồ, thêm cả SMC trên vàng (vốn từ 10.000 USD)** | **21,4** | **100%** | **170** | **65R** |
+
+SMC thắng 20-30% số lệnh, vài lệnh dài gánh phần còn lại. Ba biểu đồ SMC cộng lại lỗ 45R năm 2024 và 15R năm 2025.
 
 Mô hình giờ chốt Tokyo đang lỗ trong năm 2026 (USDJPY -15R tới 09/10). Lệnh bán phải khớp đúng 9:55 giờ Tokyo, nên cần VPS.
 
@@ -82,7 +96,7 @@ Strategy Tester dùng lịch phiên hiện tại của sàn cho cả giai đoạ
 ./simulator/test.sh
 ```
 
-Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 15 điều kiện. Nó kiểm mã, không đo lợi thế.
+Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 22 điều kiện. Nó kiểm mã, không đo lợi thế.
 
 Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ket_qua bp=0.5 slipbp=0.5`. Mỗi dòng gồm `giờ_UTC(giây),mở,cao,thấp,đóng,khối_lượng`.
 
@@ -90,4 +104,4 @@ Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ke
 
 1. Sửa mã, tăng `#property version`, ghi vào `CHANGELOG.md`.
 2. Chạy `./simulator/test.sh`. Tắt phần mới thì kết quả phải giống hệt bản cũ.
-3. Commit rồi gắn tag, ví dụ `git tag -a v5.10 -m "v5.10"`.
+3. Commit rồi gắn tag, ví dụ `git tag -a v5.20 -m "v5.20"`.

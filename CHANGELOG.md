@@ -2,6 +2,35 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v5.20 (27/12/2026)
+
+Thêm
+- Mô hình `PAIR_SMC`, khung M1, ba thiết lập:
+  - SMC1 QUETNGAY (NAS100 hai chiều, US500 chỉ mua): giá vượt đáy/đỉnh ngày trước, CHoCH M5 quay lại, vào khi giá hồi về mép FVG. 18:00-9:30 New York.
+  - SMC2 PHACAUTRUC (vàng): giá mới vượt một phía của vùng Á, BOS hoặc CHoCH M15 cùng phía. 0:00-15:00 New York.
+  - SMC3 QUETSWING (vàng): giá đã vượt đỉnh/đáy ngày trước, nến M15 quét swing ngược chiều rồi đóng lại. 6:00-11:00 New York.
+- Nhãn SMC hoặc ICT cho mọi lệnh: trong comment lệnh (`SMC | SMC2 PHACAUTRUC | S4 I2`), trên biểu đồ, trong nhật ký, trong CSV (`nhan`, `dieu_kien_smc`, `dieu_kien_ict`). Cuối backtest có tổng kết riêng từng nhãn.
+- Input `InpSmcSetups`, `InpSmcSwing`, `InpSmcMinSL`, `InpSmcBE_R`, `InpSmcTime1`, `InpSmcTime2`, `InpSmcTime3`, `InpSmcUS500Sell`.
+- `PAIR_AUTO` chọn `PAIR_SMC` cho EURUSD, chỉ chạy ảo.
+
+Kết quả mô phỏng 2010-11/2026
+- Vàng 2.703 lệnh, +0,18R (2019-2026 +0,11R). NAS100 524 lệnh, +0,49R. US500 285 lệnh, +0,38R. Tỷ lệ thắng 20-30%.
+- Từ 7 lên 10 biểu đồ: 17,3 lên 21,4 lệnh mỗi tuần, 115R lên 170R mỗi năm, sụt lớn nhất 44R lên 65R.
+- Ba biểu đồ SMC cộng lại lỗ 45R năm 2024 và 15R năm 2025, lãi 103R năm 2026.
+- SMC trên vàng tương quan 0,68 theo ngày với phá vùng Á. Chỉ nên dùng khi vốn từ 10.000 USD.
+
+Đã thử và loại
+- SMC nguyên bản (BOS/CHoCH, order block, FVG, OTE, breaker, quét swing) trên M15 và H1: lỗ sau phí ở cả vàng, NAS100, US500, EURUSD.
+- EURUSD: 180.000 cách kết hợp, không cách nào giữ được lãi. Ba thiết lập của bot cho -0,13R trên 3.072 lệnh.
+- Dùng nhãn SMC/ICT để lọc hoặc tăng cỡ lệnh: hai nhãn lãi như nhau.
+- Bán US500 theo SMC1: gần 0, chỉ chạy ảo.
+
+Tương thích
+- Tám biểu đồ của v5.10 cho cùng lệnh, cùng kết quả. CSV có thêm ba cột ở cuối, đọc được nhật ký cũ.
+
+Giới hạn đã biết
+- Khởi động lại EA khi lệnh đang mở thì dòng "đi xa nhất có lợi/bất lợi" trong nhật ký chỉ tính từ lúc khởi động lại. Lệnh và R không đổi.
+
 ## v5.10 (27/12/2026)
 
 Thêm

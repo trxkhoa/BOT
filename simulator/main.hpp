@@ -12,6 +12,7 @@ static void walk(double to){
       if(S.pdir>0){ if(!up&&sl<=from&&sl>=to){hit=sl;what=2;} if(S.ptp>0&&up&&tp>=from&&tp<=to){hit=tp;what=3;} }
       else { if(up&&sl>=from&&sl<=to){hit=sl;what=2;} if(S.ptp>0&&!up&&tp<=from&&tp>=to){hit=tp;what=3;} } }
     if(!S.pos&&g_pair==PAIR_ASIA&&g_asArm&&!g_asUsed){ double u=g_asH+0.001,w=g_asL-0.001; if(up&&u>from&&u<=to){hit=u;what=1;} if(!up&&w<from&&w>=to){hit=w;what=1;} }
+    if(!S.pos&&g_pair==PAIR_SMC) for(int q=0;q<g_nPend;q++){ double lv=g_pend[q].lv; if(g_pend[q].dir>0?(!up&&lv<from&&lv>=hit):(up&&lv>from&&lv<=hit)){hit=lv;what=1;} } // chạm FVG
     if(!what) break;
     if(what==1){ tick(hit); }
     else { S.bid=hit;S.ask=hit+S.spread; S.close((S.pdir>0?hit:hit+S.spread)-(what==2?S.pdir*S.slip:0),what==2?DEAL_REASON_SL:DEAL_REASON_TP); OnTick(); }

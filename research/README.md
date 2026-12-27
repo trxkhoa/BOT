@@ -23,3 +23,9 @@ Lưu lại để biết từng con số được đo thế nào. Các script Pyt
 | `v51/f11.py`, `v51/g1.py`, `v51/g4.py`, `v51/g7.py` | Giờ chốt Tokyo: đo, thử độ nhạy, thử lịch giả |
 | `v51/cmpfx.py` | So lệnh của bot với bản nghiên cứu |
 | `v51/final8.py`, `v51/kel8.py`, `v51/propX.cpp`, `v51/prop8.py` | Gộp biểu đồ, Kelly, thi quỹ v5.10 |
+| `v52/smc.cpp`, `v52/L.py`, `v52/s1.py`, `v52/a1.py` | Đo 8 cách vào lệnh SMC nguyên bản trên 4 mã (v5.20) |
+| `v52/ctx.py`, `v52/s2.py`, `v52/a3.py`, `v52/a4.py` | Ghép bối cảnh, quét 941.900 cách kết hợp, so với giá ngẫu nhiên |
+| `v52/smcx.cpp`, `v52/X.py`, `v52/x1.py` đến `v52/x4.py` | Ba thiết lập cuối cùng, thử phá từng thiết lập |
+| `v52/cmpx.py` | So lệnh của bot với bản nghiên cứu |
+| `v52/lean.py` | Chấm 5 điều kiện SMC và 5 điều kiện ICT cho từng lệnh cũ |
+| `v52/final9.py`, `v52/kel9.py`, `v52/propX9.cpp`, `v52/prop9.py` | Gộp biểu đồ, Kelly, thi quỹ v5.20 |
