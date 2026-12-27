@@ -75,3 +75,23 @@ a=$(grep '^KETQUA' out/yen_$k.csv | cut -d';' -f2,3,5,6,7,10 | sort | md5sum); b
 [ "$a" = "$b" ] && ok "để yên ($k): tắt mở giữa chừng cho cùng kết quả" || bad "để yên ($k): tắt mở làm đổi kết quả"
 done
 [ "$(n out/tk_xau.csv 'SL về entry')" -gt 0 ] && ok "chế độ thanh khoản có dời SL hoạt động" || bad "chế độ 2 không dời SL"
+# lỗi sàn: giả lập từ chối đóng lệnh, khớp một phần, lệnh chờ của biểu đồ khác, bước lot 0,001, khóa chung bị giữ
+mkdir -p out/loi
+rej() { sed 's/.*rejects=\([0-9]*\).*/\1/'; }
+R1=$(./bot out/sample.csv sym=XAUUSD InpPair=1 InpMaxHoldHTF=2 failclose=10027 out=out/loi/dong $OPT | rej); N1=$(n out/loi/dong.csv 'hết hạn giữ')
+[ "$N1" -gt 20 ] && [ "$R1" -le $((N1*5)) ] && ok "sàn từ chối đóng lệnh: không gửi lại mỗi tick ($R1 lần cho $N1 lệnh)" || bad "gửi lệnh đóng dồn dập ($R1 lần, $N1 lệnh)"
+./bot out/sample.csv sym=XAUUSD failclose=10027 bp=0.5 slipbp=0.5 bal=100000 InpTotalDDPct=1.5 InpDailyLossPct=0 InpSizing=0 InpRiskPct=1 out=out/loi/khoa > /dev/null
+[ "$(n out/loi/khoa.csv 'khóa DD')" -gt 0 ] && ok "khóa vì sụt tổng: lần đóng đầu thất bại thì thử lại" || bad "khóa rồi mà lệnh vẫn mở"
+./bot out/sample.csv sym=XAUUSD foreign=26122401:2:2000:1980:0.7 out=out/loi/cho $OPT > /dev/null
+[ "$(n out/loi/cho.csv ';THAT;')" -eq 0 ] && [ "$(n out/loi/cho.csv 'tổng rủi ro')" -gt 50 ] && ok "tổng rủi ro có tính lệnh chờ của biểu đồ khác" || bad "bỏ sót lệnh chờ khi cộng rủi ro"
+./bot out/sample.csv sym=XAUUSD partial=0.5 out=out/loi/phan $OPT > /dev/null
+awk -F';' '/^KETQUA/ && $5=="THAT" && $10=="SL"{s+=$4;k++} END{exit !(k>50 && s/k<-0.97 && s/k>-1.2)}' out/loi/phan.csv && ok "khớp một phần: R tính theo khối lượng thật" || bad "khớp một phần làm sai R"
+./bot out/sample.csv sym=XAUUSD bp=0.5 slipbp=0.5 bal=2000 InpTotalDDPct=0 InpDailyLossPct=0 InpSizing=0 InpRiskPct=0.25 volstep=0.001 volmin=0.001 out=out/loi/lot > /dev/null
+python3 - <<'P' && ok "bước lot 0,001: không lệnh nào vượt rủi ro đã đặt" || bad "làm tròn lot làm tăng rủi ro"
+import re,sys
+t=open('out/loi/lot.txt',encoding='utf-8-sig').read()
+L=[(float(a),float(r)) for a,r in re.findall(r'\| lot ([\d.]+?)\. Đóng(?:(?!\| lot).)*?VÀO LỆNH \S+, rủi ro ([\d.]+)%',t,re.S)]
+sys.exit(0 if len(L)>50 and not any(r>.255 and a>.001 for a,r in L) and any(round(a*1000)%10 for a,r in L) else 1)
+P
+./bot out/sample.csv sym=XAUUSD live=1 InpServerTZ=1 lockheld=1 out=out/loi/khoachung $OPT > /dev/null
+[ "$(n out/loi/khoachung.csv ';THAT;')" -eq 0 ] && [ "$(n out/loi/khoachung.csv 'biểu đồ khác đang gửi')" -gt 50 ] && ok "khóa chung giữa các biểu đồ hoạt động" || bad "khóa chung không chặn"

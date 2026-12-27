@@ -2,6 +2,32 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v5.41 (27/12/2026)
+
+Bản sửa lỗi theo danh sách rà soát. Quy tắc vào lệnh, SL, TP và số đo Kelly không đổi.
+
+Sửa
+- Đóng lệnh hoặc xóa lệnh chờ thất bại: đợi 60 giây nếu sàn đóng cửa, 3 giây với lỗi khác, thay vì gửi lại mỗi tick. Áp dụng cho mọi cách đóng, kể cả `InpMaxHoldHTF`.
+- Chạm giới hạn lỗ tổng mà lần đóng đầu tiên thất bại: tiếp tục thử đóng. Trước đây bot khóa rồi để vị thế chạy tiếp.
+- `InpMaxOpenRisk` tính cả lệnh chờ của các biểu đồ.
+- Khóa chung giữa các biểu đồ trong cùng một MT5: xếp hàng gửi lệnh, xét lại tổng rủi ro ngay trước khi gửi.
+- Lot làm tròn theo bước lot của sàn. Với bước 0,001, bản cũ đặt trung bình 0,31% thay vì 0,25%.
+- Sàn chỉ khớp một phần: rủi ro và R tính theo khối lượng thật.
+- Vị thế hiện chậm: đợi tối đa nửa giây để đọc giá khớp.
+- ICT 10h nạp 45 ngày lịch sử thay vì 21 (khi `InpExit = 0`).
+- Khởi động lại không dựng lệnh ảo ngược chiều từ tín hiệu có SL sai phía.
+
+Thêm
+- Nhật ký ghi giá khớp và mức trượt theo R. Biểu đồ hiện cảnh báo khi kết quả kém hơn hẳn số đo gốc. Nhắc mô hình đang chạy khi gắn AUTO lên USDJPY.
+- Bộ giả lập: từ chối đóng lệnh, khớp một phần, lệnh chờ của biểu đồ khác, bước lot, khóa chung. Sáu bài kiểm tra mới.
+
+Không đổi, có lý do
+- R vẫn chia cho rủi ro dự kiến, để trượt giá hiện ra như một khoản phí. Chia cho rủi ro sau khớp thì Kelly tăng cược 1-5%.
+- Giới hạn số lệnh mỗi ngày của mô hình giờ chốt: thử mức 1 lệnh cho kết quả giống hệt mức 2.
+- Tự cắt nửa Kelly khi z < -2: lãi và sụt vốn gần như không đổi trong mô phỏng.
+
+Kiểm tra: khi sàn khớp lệnh bình thường, 15 lần chạy cho kết quả giống hệt v5.40.
+
 ## v5.40 (27/12/2026)
 
 Thêm

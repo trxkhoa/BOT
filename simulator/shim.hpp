@@ -58,6 +58,7 @@ struct Sim{ std::vector<MqlRates> bars; int cur=0; double bid=0,ask=0,spread=0.3
   bool pos=false; int pdir=0; double pent=0,psl=0,ptp=0,pvol=0; ulong pid=0; datetime ptime=0;
   bool ord=false; int odir=0; double oprice=0,osl=0,otp=0,ovol=0; ulong oid=0;
   ulong next=1000; std::vector<Deal> deals; std::vector<Deal> sel; ulong reqDeal=0; double maxDD=0,peak=0; bool quiet=true; std::string dir="."; int rejects=0; long srvshift=0; int sess=0;
+  struct FO{ulong tk;long magic;int type;double price,sl,vol;}; std::vector<FO> fo; ulong osel=0; int failrc=0,failsec=0; long long failt=0; double partial=1; bool lockheld=false; // lệnh chờ của biểu đồ khác, lỗi đóng lệnh, khớp một phần
   double eq(){ return bal+(pos?pdir*((pdir>0?bid:ask)-pent)*pvol*contract:0);}
   void open(int d,double px,double v,double sl,double tp,ulong id){pos=true;pdir=d;pent=px;pvol=v;psl=sl;ptp=tp;pid=id;ptime=now;deals.push_back({next++,id,px,v,0,0,0,now,d>0?0:1});}
   void close(double px,long reason){double pr=pdir*(px-pent)*pvol*contract-commission*pvol;bal+=pr;deals.push_back({next++,pid,px,pvol,pr,1,reason,now,pdir>0?1:0});pos=false;}
@@ -85,15 +86,19 @@ inline datetime TimeCurrent(){return S.now;} inline datetime TimeTradeServer(){r
 inline datetime iTime(string,ENUM_TIMEFRAMES,int k){int i=S.cur-k;return i>=0?S.bars[i].time:datetime(0);}
 inline int CopyRates(string,ENUM_TIMEFRAMES,datetime a,datetime b,Arr<MqlRates>&r){r.a.clear();auto lo=std::lower_bound(S.bars.begin(),S.bars.begin()+S.cur+1,a.v,[](const MqlRates&x,long long v){return x.time.v<v;});if(G_MAXBARS>0&&(S.bars.begin()+S.cur)-lo>=G_MAXBARS)return -1;/* như MT5: xin quá Max bars in chart */for(auto it=lo;it!=S.bars.begin()+S.cur+1&&it->time.v<=b.v;++it)r.a.push_back(*it);return (int)r.a.size();}
 enum{POSITION_SYMBOL,POSITION_MAGIC,POSITION_IDENTIFIER,POSITION_PRICE_OPEN,POSITION_PRICE_CURRENT,POSITION_TICKET,POSITION_TP,POSITION_SL,POSITION_VOLUME,POSITION_TYPE,POSITION_TIME,POSITION_TYPE_BUY=0,POSITION_TYPE_SELL=1};
-enum{ORDER_SYMBOL,ORDER_MAGIC};
+enum{ORDER_SYMBOL,ORDER_MAGIC,ORDER_TYPE,ORDER_PRICE_OPEN,ORDER_SL,ORDER_VOLUME_CURRENT};
 extern long g_magic;
 inline int PositionsTotal(){return S.pos;} inline ulong PositionGetTicket(int){return S.pos?S.pid:0;}
 static bool PositionSelectByTicket(ulong t){ return S.pos && (long long)t==(long long)PositionGetTicket(0); }
 inline string PositionGetString(int){return _Symbol;}
 inline long PositionGetInteger(int p){switch(p){case POSITION_MAGIC:return g_magic;case POSITION_IDENTIFIER:case POSITION_TICKET:return S.pid;case POSITION_TYPE:return S.pdir>0?0:1;case POSITION_TIME:return S.ptime.v;}return 0;}
 inline double PositionGetDouble(int p){switch(p){case POSITION_PRICE_OPEN:return S.pent;case POSITION_PRICE_CURRENT:return S.pdir>0?S.bid:S.ask;case POSITION_TP:return S.ptp;case POSITION_SL:return S.psl;case POSITION_VOLUME:return S.pvol;}return 0;}
-enum{ORDER_TYPE_BUY=0,ORDER_TYPE_SELL=1}; inline bool OrderCalcProfit(int t,string,double v,double a,double b,double&p){p=(t==0?b-a:a-b)*v*S.contract;return true;}
-inline int OrdersTotal(){return S.ord;} inline ulong OrderGetTicket(int){return S.ord?S.oid:0;} inline string OrderGetString(int){return _Symbol;} inline long OrderGetInteger(int){return g_magic;} inline bool OrderSelect(ulong t){return S.ord&&S.oid==t;}
+enum ENUM_ORDER_TYPE{ORDER_TYPE_BUY=0,ORDER_TYPE_SELL=1,ORDER_TYPE_BUY_LIMIT=2,ORDER_TYPE_SELL_LIMIT=3,ORDER_TYPE_BUY_STOP=4,ORDER_TYPE_SELL_STOP=5}; inline bool OrderCalcProfit(int t,string,double v,double a,double b,double&p){p=(t==0?b-a:a-b)*v*S.contract;return true;}
+inline int OrdersTotal(){return S.ord+(int)S.fo.size();} inline ulong OrderGetTicket(int i){S.osel=(S.ord&&i==0)?S.oid:S.fo[i-S.ord].tk;return S.osel;}
+inline Sim::FO* fsel(){for(auto&x:S.fo)if(x.tk==S.osel)return &x;return nullptr;}
+inline string OrderGetString(int){return fsel()?string("KHAC"):_Symbol;} inline long OrderGetInteger(int p){auto*x=fsel();return p==ORDER_TYPE?(x?x->type:(S.odir>0?2:3)):(x?x->magic:g_magic);}
+inline double OrderGetDouble(int p){auto*x=fsel();return p==ORDER_PRICE_OPEN?(x?x->price:S.oprice):p==ORDER_SL?(x?x->sl:S.osl):(x?x->vol:S.ovol);}
+ inline bool OrderSelect(ulong t){return S.ord&&S.oid==t;}
 enum{DEAL_PROFIT,DEAL_SWAP,DEAL_COMMISSION,DEAL_ENTRY,DEAL_ENTRY_IN=0,DEAL_ENTRY_OUT=1,DEAL_PRICE=20,DEAL_VOLUME,DEAL_REASON,DEAL_TYPE,DEAL_MAGIC,DEAL_SYMBOL,DEAL_REASON_SL=4,DEAL_REASON_TP=5,DEAL_TYPE_BUY=0,DEAL_TYPE_SELL=1};
 inline bool HistorySelectByPosition(ulong id){S.sel.clear();for(int i=(int)S.deals.size()-1;i>=0&&i>(int)S.deals.size()-50;i--)if(S.deals[i].pos==id)S.sel.push_back(S.deals[i]);return !S.sel.empty();}
 inline bool HistorySelect(datetime a,datetime b){S.sel.clear();for(auto&d:S.deals)if(d.t.v>=a.v&&d.t.v<=b.v)S.sel.push_back(d);return true;}
@@ -105,12 +110,13 @@ inline string HistoryDealGetString(ulong,int){return _Symbol;}
 enum{TRADE_RETCODE_MARKET_CLOSED=10018,TRADE_RETCODE_DONE=10009,TRADE_RETCODE_PLACED=10008,TRADE_RETCODE_DONE_PARTIAL=10010,ORDER_TIME_GTC=0};
 struct CTrade{uint rc=0;ulong o=0;void SetExpertMagicNumber(long){}void SetDeviationInPoints(int){}bool SetTypeFillingBySymbol(string){return true;}
  bool chk(int d,double px,double sl,double tp){ if(!SessOpen()){rc=10018;S.rejects++;return false;} if(d>0?(sl>=S.bid||(tp>0&&tp<=S.bid)):(sl<=S.ask||(tp>0&&tp>=S.ask))){rc=10016;S.rejects++;return false;}return true;}
- bool Buy(double v,string,double,double sl,double tp,string){if(!chk(1,S.ask,sl,tp))return false;o=S.next++;S.open(1,S.ask+S.slip,v,sl,tp,o);rc=10009;return true;}
- bool Sell(double v,string,double,double sl,double tp,string){if(!chk(-1,S.bid,sl,tp))return false;o=S.next++;S.open(-1,S.bid-S.slip,v,sl,tp,o);rc=10009;return true;}
+ static double part(double v){return S.partial<1?std::max(S.volmin,floor(v*S.partial/S.volstep+1e-9)*S.volstep):v;}
+ bool Buy(double v,string,double,double sl,double tp,string){if(!chk(1,S.ask,sl,tp))return false;o=S.next++;S.open(1,S.ask+S.slip,part(v),sl,tp,o);rc=S.partial<1?10010:10009;return true;}
+ bool Sell(double v,string,double,double sl,double tp,string){if(!chk(-1,S.bid,sl,tp))return false;o=S.next++;S.open(-1,S.bid-S.slip,part(v),sl,tp,o);rc=S.partial<1?10010:10009;return true;}
  bool lim(int d,double v,double p,double sl,double tp){ if(d>0?p>=S.ask:p<=S.bid){rc=10015;S.rejects++;return false;} o=S.next++;S.ord=true;S.odir=d;S.oprice=p;S.osl=sl;S.otp=tp;S.ovol=v;S.oid=o;rc=10008;return true;}
  bool BuyLimit(double v,double p,string,double sl,double tp,int,int,string){return lim(1,v,p,sl,tp);} bool SellLimit(double v,double p,string,double sl,double tp,int,int,string){return lim(-1,v,p,sl,tp);}
  bool OrderDelete(ulong t){if(S.ord&&S.oid==t){S.ord=false;return true;}return false;}
- bool PositionClose(ulong){if(!S.pos)return false;if(!SessOpen()){rc=10018;S.rejects++;return false;}rc=10009;S.close(S.pdir>0?S.bid:S.ask,3);return true;}
+ bool PositionClose(ulong){if(!S.pos)return false;if(!SessOpen()){rc=10018;S.rejects++;return false;}if(S.failrc){if(!S.failt)S.failt=S.now.v;if(S.now.v-S.failt<S.failsec){rc=S.failrc;S.rejects++;return false;}S.failt=0;}rc=10009;S.close(S.pdir>0?S.bid:S.ask,3);return true;}
  bool PositionModify(ulong,double sl,double tp){if(!SessOpen()||(sl>0&&(S.pdir>0?sl>=S.bid:sl<=S.ask))){rc=10016;S.rejects++;return false;}S.psl=sl;S.ptp=tp;return true;}
  uint ResultRetcode(){return rc;} ulong ResultOrder(){return o;} };
 // ---- lịch, đồ họa: chỉ để kiểm tra cú pháp
@@ -133,5 +139,6 @@ inline bool FileIsEnding(int h){return FPOS[h]>=FBUF[FNM[h]].size();}
 inline string FileReadString(int h){auto&b=FBUF[FNM[h]];size_t p=FPOS[h],q=b.find('\n',p);if(q==std::string::npos){FPOS[h]=b.size();return string(b.substr(p));}FPOS[h]=q+1;size_t e=q;if(e>p&&b[e-1]=='\r')e--;return string(b.substr(p,e-p));}
 inline datetime StringToTime(const string&a){int y,m,d,H=0,M=0;if(sscanf(a.s.c_str(),"%d.%d.%d %d:%d",&y,&m,&d,&H,&M)<3)return datetime(0);std::tm t{};t.tm_year=y-1900;t.tm_mon=m-1;t.tm_mday=d;t.tm_hour=H;t.tm_min=M;return datetime((long long)timegm(&t));}
 inline void FileClose(int){} inline bool FolderCreate(string,int){return true;} inline bool FileDelete(string n,int){FBUF.erase(n.s);return true;}
-std::map<std::string,double> GV; inline bool GlobalVariableCheck(string n){return GV.count(n.s);} inline double GlobalVariableGet(string n){return GV[n.s];} inline datetime GlobalVariableSet(string n,double v){GV[n.s]=v;return S.now;}
+std::map<std::string,double> GV; inline bool GlobalVariableCheck(string n){return GV.count(n.s);} inline double GlobalVariableGet(string n){return GV[n.s];} inline datetime GlobalVariableSet(string n,double v){GV[n.s]=v;return S.now;} inline datetime TimeLocal(){return S.now;} inline void Sleep(int){}
+inline bool GlobalVariableTemp(string n){if(GV.count(n.s))return false;GV[n.s]=0;return true;} inline bool GlobalVariableSetOnCondition(string n,double v,double c){if(S.lockheld||!GV.count(n.s)||GV[n.s]!=c)return false;GV[n.s]=v;return true;}
 enum{INIT_SUCCEEDED=0,INIT_PARAMETERS_INCORRECT=1};

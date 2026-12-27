@@ -39,3 +39,4 @@ Lưu lại để biết từng con số được đo thế nào. Các script Pyt
 | `v54/q6.py`, `v54/q7.py`, `v54/q8.py` | Thử lại mức SL khi để yên, bảng tổng hợp |
 | `v54/cmp54.py`, `v54/ext11.py`, `v54/reg54.sh` | So bot với bản phát lại, các phép thử phụ, đối chiếu với v5.30 |
 | `v54/final11.py`, `v54/prior11.py`, `v54/kel11.py`, `v54/kf11.py`, `v54/prop11.py`, `v54/propX11.cpp` | Gộp biểu đồ, Kelly, thi quỹ cho ba cách thoát lệnh |
+| `v541/reg55b.sh`, `v541/brake11.py` | Đối chiếu v5.41 với v5.40; thử tự cắt nửa Kelly khi kết quả kém (v5.41) |

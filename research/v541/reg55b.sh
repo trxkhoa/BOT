@@ -1,0 +1,5 @@
+cd /home/claude/data/ea2; C="bal=100000 InpTotalDDPct=8 InpDailyLossPct=2 slipbp=0.5"
+one(){ n=$1; shift; ./bot "$@" $C out=r55/${n}_c >/dev/null; cmp -s <(grep '^KETQUA\|^PHANTICH' r55/${n}_a.csv) <(grep '^KETQUA\|^PHANTICH' r55/${n}_c.csv) && echo $n $(grep -c '^KETQUA' r55/${n}_c.csv) GIONG || echo $n KHAC; }
+( one xau xau_m3.csv sym=XAUUSD bp=.5; one nasict nas_m3.csv sym=NAS100 InpPair=4 bp=.5; one pre nas_m1.csv sym=NAS100 InpPair=9 contract=1 bp=.5; one smcx xau_m1.csv sym=XAUUSD InpPair=11 contract=1 bp=.5; one ej eurjpy_m1.csv sym=EURJPY contract=1 bp=.8; one c3r xau_m3.csv sym=XAUUSD InpPair=1 InpEntry=1 InpUseC2=1 bp=.5 from=1640995200; one xau0 xau_m3.csv sym=XAUUSD bp=.5 InpExit=0 InpSizing=0 ) &
+( one jpy jpy_m3.csv sym=USDJPY bp=.7; one spx spx_m3.csv sym=US500 bp=.7; one fx usdjpy_m1.csv sym=USDJPY InpPair=10 contract=1 bp=.7; one smcn nas_m1.csv sym=NAS100 InpPair=11 contract=1 bp=.5; one nas nas_m3.csv sym=NAS100 bp=.5; one smcs spx_m1.csv sym=US500 InpPair=11 contract=1 bp=.7; one gj gbpjpy_m1.csv sym=GBPJPY contract=1 bp=1.0; one nas2 nas_m3.csv sym=NAS100 bp=.5 InpExit=2 InpSizing=0 ) &
+wait; echo XONG

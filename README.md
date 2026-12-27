@@ -2,7 +2,7 @@
 
 EA cho MetaTrader 5, tự động hoàn toàn. Bot ghi mỗi phân tích thành văn bản, kể cả lệnh bị bỏ qua, rồi tự chấm lại khi có kết quả.
 
-**Trạng thái:** v5.40, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
+**Trạng thái:** v5.41, đang chờ biên dịch và backtest trong MT5. Bản 4.10 đã chạy trong Strategy Tester (tick thật, 2026): 4 biểu đồ, 455 lệnh, +68,8R. Chưa dùng với tiền thật.
 
 ## Mô hình theo mã
 
@@ -128,7 +128,7 @@ Strategy Tester dùng lịch phiên hiện tại của sàn cho cả giai đoạ
 ./simulator/test.sh
 ```
 
-Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 29 điều kiện. Nó kiểm mã, không đo lợi thế.
+Lệnh này tạo giá ngẫu nhiên, chạy EA và kiểm 35 điều kiện. Nó kiểm mã, không đo lợi thế.
 
 Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ket_qua bp=0.5 slipbp=0.5`. Mỗi dòng gồm `giờ_UTC(giây),mở,cao,thấp,đóng,khối_lượng`.
 
@@ -136,4 +136,4 @@ Với dữ liệu của bạn: `./simulator/bot du_lieu_m3.csv sym=XAUUSD out=ke
 
 1. Sửa mã, tăng `#property version`, ghi vào `CHANGELOG.md`.
 2. Chạy `./simulator/test.sh`. Tắt phần mới thì kết quả phải giống hệt bản cũ.
-3. Commit rồi gắn tag, ví dụ `git tag -a v5.40 -m "v5.40"`.
+3. Commit rồi gắn tag, ví dụ `git tag -a v5.41 -m "v5.41"`.

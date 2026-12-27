@@ -48,7 +48,7 @@
 //|  được chấm lại khi có kết quả. EA đọc lại nhật ký khi khởi động.  |
 //+------------------------------------------------------------------+
 #property copyright "TTFM MemoryBot"
-#property version   "5.40"
+#property version   "5.41"
 #property description "Pha vung A, vung nhieu, truoc gio mo cua (NAS100), gio chot Tokyo (USDJPY, EURJPY, GBPJPY), ICT 10h, SMC (vang, NAS100, US500, EURUSD), CRT+ABS, von theo Kelly, ghi nhan SMC / ICT, moi lenh co TP, che do dat roi de yen voi TP o vung thanh khoan"
 
 #include <Trade/Trade.mqh>
@@ -413,7 +413,7 @@ struct SIct
 
 //--- biến toàn cục ----------------------------------------------------
 datetime          g_slRetry=0;        // chưa dời được SL thì đợi tới lúc này
-datetime          g_closeRetry=0;     // sàn đóng cửa: đợi tới lúc này mới gửi lệnh đóng lại
+datetime          g_closeRetry=0;     // đóng lệnh thất bại: đợi tới lúc này mới gửi lại
 string            g_short="";         // các ngày bị rút ngắn trong lịch tuần của sàn
 CTrade            g_trade;
 ENUM_TT_PAIR      g_pair=PAIR_ICT_10H; // mô hình đang chạy (đã giải mã PAIR_AUTO)
@@ -919,6 +919,7 @@ void RestoreShadows()
       datetime t0=StringToTime(p[3]);
       if(MathAbs(en-sl)<_Point || t0<=g_lastDone) continue;
       if(p[6]=="mất swing trước khi vào lệnh") continue;
+      if((sl<en)!=(StringSubstr(p[1],StringLen(p[1])-1)=="M")) continue;     // SL nằm sai phía so với chiều lệnh: lúc đầu không theo dõi thì cũng không dựng lại
       bool done=false;
       for(int k=g_nMem-1;k>=0;k--) if(g_mem[k].id==p[1]) { done=true; break; }
       if(done) continue;
@@ -2547,7 +2548,7 @@ string TextDay(SSetup &s,string decision,int n,int w,double avg,string last)
      }
    t+="4. BIAS D1 (chỉ tham khảo, không dùng để lọc): "+BiasName(s.bias)+", "+s.biasRule+".\r\n";
    t+="5. "+CrtText(s.dir)+(s.type==11 && NameHas("XAU,GOLD")?". Vàng chỉ bị lọc khi cú phá ngược nến D1 đã đóng phá vùng":"")+".\r\n";
-   t+="6. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+TextTP(s)+(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+(s.type==15?(s.dir>0?"9:55":InpFixEnd)+" giờ Tokyo":InpDayExit+" New York")+(s.type==12 && InpExit!=EXIT_LIQ_HOLD?", hoặc sớm hơn nếu giá quay lại trong vùng ở mốc 30 phút":"")+"."+TextStop(s.type)+"\r\n";
+   t+="6. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+TextTP(s)+(s.lot>0?" | lot "+LotStr(s.lot):"")+". Đóng muộn nhất "+(s.type==15?(s.dir>0?"9:55":InpFixEnd)+" giờ Tokyo":InpDayExit+" New York")+(s.type==12 && InpExit!=EXIT_LIQ_HOLD?", hoặc sớm hơn nếu giá quay lại trong vùng ở mốc 30 phút":"")+"."+TextStop(s.type)+"\r\n";
    if(InpExit!=EXIT_METHOD) t+="   THANH KHOẢN PHÍA TRƯỚC: "+(s.liqMap==""?"không còn đỉnh/đáy nào chưa bị quét":s.liqMap)+".\r\n";
    if(n>0)
       t+="7. NHỚ LẠI: "+IntegerToString(n)+" lần phân tích giống ("+Signature(s)+"), thắng "+DoubleToString(100.0*w/n,0)+"%, trung bình "+DoubleToString(avg,2)+"R. Gần nhất: "+last+".\r\n";
@@ -2587,7 +2588,7 @@ string TextAnalysis(SSetup &s,string decision)
    t+="5. VỊ TRÍ GIÁ: "+(s.discount?"thuận lợi (mua ở discount / bán ở premium)":"không thuận lợi (đã qua 50% biên độ)")+".\r\n";
    t+="6. ĐIỂM HỢP LƯU: "+IntegerToString(s.score)+"/100.\r\n";
    t+="7. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+TextTP(s);
-   t+=(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+".\r\n";
+   t+=(s.lot>0?" | lot "+LotStr(s.lot):"")+".\r\n";
    if(n>0)
       t+="8. NHỚ LẠI: "+IntegerToString(n)+" lần phân tích giống ("+Signature(s)+"), thắng "+DoubleToString(100.0*w/n,0)+"%, trung bình "+DoubleToString(avg,2)+"R. Gần nhất: "+last+".\r\n";
    else
@@ -2615,7 +2616,7 @@ string TextIct(SSetup &s,string decision,int n,int w,double avg,string last)
    t+="5. BIAS D1 (chỉ tham khảo, không dùng để lọc): "+BiasName(s.bias)+", "+s.biasRule+".\r\n";
    t+="6. ĐIỂM ĐIỀU KIỆN: "+IntegerToString(s.score)+"/100. "+CrtText(s.dir)+" (chỉ ghi để đối chiếu).\r\n";
    t+="7. KẾ HOẠCH: "+DirName(s.dir)+" "+P(s.entry)+" | SL "+P(s.sl)+" | TP "+TextTP(s);
-   t+=(s.lot>0?" | lot "+DoubleToString(s.lot,2):"")+". Đóng muộn nhất "+InpDayExit+" New York."+TextStop(10)+"\r\n";
+   t+=(s.lot>0?" | lot "+LotStr(s.lot):"")+". Đóng muộn nhất "+InpDayExit+" New York."+TextStop(10)+"\r\n";
    if(InpExit!=EXIT_METHOD) t+="   THANH KHOẢN PHÍA TRƯỚC: "+(s.liqMap==""?"không còn đỉnh/đáy nào chưa bị quét":s.liqMap)+".\r\n";
    if(n>0)
       t+="8. NHỚ LẠI: "+IntegerToString(n)+" lần phân tích giống ("+Signature(s)+"), thắng "+DoubleToString(100.0*w/n,0)+"%, trung bình "+DoubleToString(avg,2)+"R. Gần nhất: "+last+".\r\n";
@@ -2684,7 +2685,7 @@ void CsvAnalysis(SSetup &s,string decision)
    string r="PHANTICH;"+s.id+";"+Signature(s)+";"+TStr(TimeCurrent())+";"+TStr(ToNY(TimeCurrent()))+";"+decision+";"+s.reason+";"+
             IntegerToString(s.bias)+";"+IntegerToString(s.score)+";"+(s.htfLevel?"1":"0")+";"+(s.cisdInC2?"1":"0")+";"+(s.fvg?"1":"0")+";"+(s.discount?"1":"0")+";"+
             P(s.c1h)+";"+P(s.c1l)+";"+P(s.c2o)+";"+P(s.c2h)+";"+P(s.c2l)+";"+P(s.c2c)+";"+P(s.cisd)+";"+
-            P(s.entry)+";"+P(s.sl)+";"+P(s.tp)+";"+DoubleToString(s.lot,2)+";"+IntegerToString((long)s.ticket)+";"+IntegerToString(s.type)+";"+(s.type>=10?CrtCsv():"-")+";"+DoubleToString(s.riskMoney,2)+";"+LeanName(s.lean)+";"+IntegerToString(s.smc)+";"+IntegerToString(s.ict)+";"+s.tpName+"\r\n";
+            P(s.entry)+";"+P(s.sl)+";"+P(s.tp)+";"+LotStr(s.lot)+";"+IntegerToString((long)s.ticket)+";"+IntegerToString(s.type)+";"+(s.type>=10?CrtCsv():"-")+";"+DoubleToString(s.riskMoney,2)+";"+LeanName(s.lean)+";"+IntegerToString(s.smc)+";"+IntegerToString(s.ict)+";"+s.tpName+"\r\n";
    AppendFile(g_fileCsv,r);
   }
 
@@ -2927,8 +2928,33 @@ double OpenRiskPct()
                           PositionGetDouble(POSITION_VOLUME),PositionGetDouble(POSITION_PRICE_OPEN),sl,pl)) continue;
       if(pl<0) sum-=pl;                          // SL đã về entry thì không còn rủi ro
      }
+   for(int i=OrdersTotal()-1;i>=0;i--)           // lệnh chờ có thể khớp cùng lúc, tính như đang mở
+     {
+      ulong tk=OrderGetTicket(i);
+      if(tk==0) continue;
+      long mg=OrderGetInteger(ORDER_MAGIC);
+      if(mg<InpMagic || mg>=InpMagic+700) continue;
+      double sl=OrderGetDouble(ORDER_SL);
+      if(sl<=0) continue;
+      long ty=OrderGetInteger(ORDER_TYPE);
+      bool buy=(ty==ORDER_TYPE_BUY || ty==ORDER_TYPE_BUY_LIMIT || ty==ORDER_TYPE_BUY_STOP);
+      double pl=0;
+      if(!OrderCalcProfit(buy?ORDER_TYPE_BUY:ORDER_TYPE_SELL,OrderGetString(ORDER_SYMBOL),
+                          OrderGetDouble(ORDER_VOLUME_CURRENT),OrderGetDouble(ORDER_PRICE_OPEN),sl,pl)) continue;
+      if(pl<0) sum-=pl;
+     }
    return(100.0*sum/bal);
   }
+
+// Số chữ số lẻ theo bước lot của sàn (0.01 -> 2, 0.001 -> 3)
+int LotDigits()
+  {
+   double st=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   for(int d=0;d<8;d++) if(MathAbs(NormalizeDouble(st,d)-st)<1e-9) return(d);
+   return(8);
+  }
+
+string LotStr(double lot) { return(DoubleToString(lot,MathMax(2,LotDigits()))); }
 
 double CalcLot(double dist,double mul,double &money,double &riskPct)
   {
@@ -2951,7 +2977,7 @@ double CalcLot(double dist,double mul,double &money,double &riskPct)
       else return(0);
      }
    lot=MathMin(lot,mx);
-   lot=NormalizeDouble(lot,2);
+   lot=NormalizeDouble(lot,LotDigits());
    money=lot*perLot;
    riskPct=100.0*money/bal;
    return(lot);
@@ -2995,6 +3021,7 @@ bool DailyLimitHit()
 
 void CheckTotalDD()
   {
+   if(g_locked && CountOpen()>0) { CloseAll("khóa DD"); return; }     // lần đóng đầu tiên thất bại thì thử lại
    if(g_locked || InpTotalDDPct<=0 || g_baseBal<=0) return;
    if(AccountInfoDouble(ACCOUNT_EQUITY)<=g_baseBal*(1.0-InpTotalDDPct/100.0))
      {
@@ -3006,6 +3033,13 @@ void CheckTotalDD()
      }
   }
 
+// Sàn đóng cửa thì đợi 1 phút; lỗi khác (đổi giá, tắt Algo Trading, quá nhiều yêu cầu...) đợi 3 giây
+void CloseWait()
+  {
+   int w=(g_trade.ResultRetcode()==TRADE_RETCODE_MARKET_CLOSED?60:3);
+   g_closeRetry=(datetime)MathMax((long)g_closeRetry,(long)TimeCurrent()+w);
+  }
+
 void CloseAll(string why)
   {
    if(TimeCurrent()<g_closeRetry) return;
@@ -3014,14 +3048,14 @@ void CloseAll(string why)
      {
       ulong tk=OrderGetTicket(i);
       if(tk==0) continue;
-      if(OrderGetString(ORDER_SYMBOL)==_Symbol && OrderGetInteger(ORDER_MAGIC)==g_magic) g_trade.OrderDelete(tk);
+      if(OrderGetString(ORDER_SYMBOL)==_Symbol && OrderGetInteger(ORDER_MAGIC)==g_magic && !g_trade.OrderDelete(tk)) CloseWait();
      }
    for(int i=PositionsTotal()-1;i>=0;i--)
      {
       ulong tk=PositionGetTicket(i);
       if(tk==0) continue;
       if(PositionGetString(POSITION_SYMBOL)!=_Symbol || PositionGetInteger(POSITION_MAGIC)!=g_magic) continue;
-      if(!g_trade.PositionClose(tk) && g_trade.ResultRetcode()==TRADE_RETCODE_MARKET_CLOSED) g_closeRetry=(datetime)((long)TimeCurrent()+60);
+      if(!g_trade.PositionClose(tk)) CloseWait();
      }
   }
 
@@ -3190,6 +3224,29 @@ void Skip(int i,string why)
    g_lastText=t;
   }
 
+// Khóa chung giữa các biểu đồ trong cùng một MT5, giữ trong lúc gửi lệnh. Quá 10 giây coi như bị bỏ quên
+string LockName() { return("TTFM_KHOA_"+IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN))); }
+
+bool TradeLock()
+  {
+   if((bool)MQLInfoInteger(MQL_TESTER)) return(true);
+   string n=LockName();
+   for(int k=0;k<150;k++)
+     {
+      if(!GlobalVariableCheck(n)) GlobalVariableTemp(n);
+      double now=(double)(long)TimeLocal();
+      double v=GlobalVariableGet(n);
+      if((v==0 || now-v>10 || v-now>10) && GlobalVariableSetOnCondition(n,now,v)) return(true);
+      Sleep(20);
+     }
+   return(false);
+  }
+
+void TradeUnlock()
+  {
+   if(!(bool)MQLInfoInteger(MQL_TESTER)) GlobalVariableSet(LockName(),0);
+  }
+
 void Execute(int i)
   {
    LeanCalc(g_set[i]);
@@ -3200,6 +3257,9 @@ void Execute(int i)
    double minStop=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL)*_Point;
    if(s.risk<=minStop) { Skip(i,"SL gần hơn mức tối thiểu của sàn"); return; }
    s.lot=lot; s.riskMoney=money;
+   // hai biểu đồ có thể có tín hiệu cùng lúc: xếp hàng, rồi xét lại tổng rủi ro ngay trước khi gửi
+   if(!TradeLock()) { Skip(i,"biểu đồ khác đang gửi lệnh"); return; }
+   if(InpMaxOpenRisk>0 && OpenRiskPct()+pct>InpMaxOpenRisk+0.0001) { TradeUnlock(); Skip(i,"tổng rủi ro đang mở trên các biểu đồ vượt mức"); return; }
    // comment lệnh hiện ngay trong báo cáo MT5: nhãn | mô hình | số điều kiện SMC và ICT đủ trên 5
    string cm=LeanName(s.lean)+" | "+(s.type>=16?SmcName(s.type-15):(s.type>=10?PairName():"TTFM C"+IntegerToString(s.type)))+" | S"+IntegerToString(Bits(s.smc))+" I"+IntegerToString(Bits(s.ict));
    bool ok=false;
@@ -3214,6 +3274,7 @@ void Execute(int i)
    uint rc=g_trade.ResultRetcode();
    if(!ok || (rc!=TRADE_RETCODE_DONE && rc!=TRADE_RETCODE_PLACED && rc!=TRADE_RETCODE_DONE_PARTIAL))
      {
+      TradeUnlock();
       Skip(i,"sàn từ chối lệnh, mã "+IntegerToString((int)rc));
       return;
      }
@@ -3221,25 +3282,33 @@ void Execute(int i)
    s.ticket=g_trade.ResultOrder();
    s.state=(market?ST_OPEN:ST_LIMIT);
    s.tOpen=TimeCurrent();
+   string fill="";
    if(market)
      {
       s.posId=FindPosition(s.ticket);
+      for(int k=0;k<25 && s.posId==0 && !(bool)MQLInfoInteger(MQL_TESTER);k++) { Sleep(20); s.posId=FindPosition(s.ticket); }   // vị thế có thể hiện chậm
       if(s.posId==0) s.posId=s.ticket;
       else
         {
          double real=PositionGetDouble(POSITION_PRICE_OPEN);
+         double plan=s.entry, risk0=s.risk;
          if(real>0) { s.entry=real; s.risk=MathAbs(s.entry-s.sl); }
+         double vol=PositionGetDouble(POSITION_VOLUME);
+         if(vol>0 && MathAbs(vol-s.lot)>1e-8) { s.riskMoney*=vol/s.lot; money=s.riskMoney; pct*=vol/s.lot; s.lot=vol; }          // sàn chỉ khớp một phần
+         // R vẫn chia cho số tiền dự kiến lúc đặt cược, để trượt giá hiện ra như một khoản phí chứ không bị giấu đi
+         if(real>0 && risk0>0) fill=" Khớp "+P(real)+", trượt "+DoubleToString(s.dir*(real-plan)/risk0,2)+"R.";
         }
       g_dayTrades++;
      }
+   TradeUnlock();
    g_set[i]=s;
-   string t=TextAnalysis(s,(market?"VÀO LỆNH ":"ĐẶT LIMIT ")+DirName(s.dir)+", rủi ro "+DoubleToString(pct,2)+"% ("+DoubleToString(money,2)+" "+AccountInfoString(ACCOUNT_CURRENCY)+").");
+   string t=TextAnalysis(s,(market?"VÀO LỆNH ":"ĐẶT LIMIT ")+DirName(s.dir)+", rủi ro "+DoubleToString(pct,2)+"% ("+DoubleToString(money,2)+" "+AccountInfoString(ACCOUNT_CURRENCY)+")."+fill);
    AppendFile(g_fileTxt,t);
    CsvAnalysis(s,market?"VAOLENH":"LIMIT");
    AddKnown(s.id);
    g_lastText=t;
    DrawSetup(s);
-   Print(s.id,market?" vao lenh ":" dat limit ",DoubleToString(lot,2)," lot, SL ",P(s.sl),", TP ",(s.tp>0?P(s.tp):"khong dat"));
+   Print(s.id,market?" vao lenh ":" dat limit ",LotStr(lot)," lot, SL ",P(s.sl),", TP ",(s.tp>0?P(s.tp):"khong dat"));
   }
 
 // Tìm vị thế của EA, trả về identifier; vị thế tìm được đang ở trạng thái đã chọn
@@ -3510,8 +3579,7 @@ void ManageOpen()
             else g_slRetry=(datetime)((long)TimeCurrent()+10);
            }
         }
-      if(InpMaxHoldHTF>0 && g_set[i].heldHTF>=InpMaxHoldHTF) g_closeWhy="hết hạn giữ";
-      if(InpMaxHoldHTF>0 && g_set[i].heldHTF>=InpMaxHoldHTF) g_trade.PositionClose(tk);
+      if(InpMaxHoldHTF>0 && g_set[i].heldHTF>=InpMaxHoldHTF) CloseAll("hết hạn giữ");
      }
   }
 
@@ -3550,6 +3618,7 @@ void CloseOut(int i)
          else                        how=g_closeWhy;
         }
      }
+   if(vol>0 && g_set[i].lot>0 && MathAbs(vol-g_set[i].lot)>1e-8) { g_set[i].riskMoney*=vol/g_set[i].lot; g_set[i].lot=vol; }   // lệnh chờ khớp một phần
    double R=(g_set[i].riskMoney>0?profit/g_set[i].riskMoney:0);
    if(how=="TP") g_set[i].mfe=MathMax(g_set[i].mfe,R);
    g_set[i].state=ST_DONE;
@@ -3609,7 +3678,7 @@ void UpdatePanel()
      {
       SKelly k;
       KellyNow(k);
-      if(k.ok) t+="Von: Kelly "+DoubleToString(k.pct,2)+"% moi lenh | loi the "+DoubleToString(k.mu,3)+"R ("+IntegerToString(k.n)+" ket qua) | con duoc lo "+DoubleToString(k.bank,0)+"\n";
+      if(k.ok) t+="Von: Kelly "+DoubleToString(k.pct,2)+"% moi lenh | loi the "+DoubleToString(k.mu,3)+"R ("+IntegerToString(k.n)+" ket qua) | con duoc lo "+DoubleToString(k.bank,0)+(k.n>=30 && k.z<-2.0?" | CANH BAO: kem hon han so do goc, nen tam dung bieu do nay":"")+"\n";
      }
    if(IsDayPair()) t+="CRT: D1 "+CrtCode(g_cD1)+" | H4 "+CrtCode(g_cH4)+" | H1 "+CrtCode(g_cH1)+" | ABS M15: KL x"+DoubleToString(g_abRatio,1)+(AbsNow()>0?" ban bi hap thu":(AbsNow()<0?" mua bi hap thu":""))+"\n";
    if(IsDayPair()) t+="Thoat lenh: "+ExitName()+"\n";
@@ -3629,7 +3698,7 @@ void UpdatePanel()
 // Số ngày lịch sử cần nạp, không vượt quá "Max bars in chart" của MT5
 int HistDays()
   {
-   int days=(g_pair==PAIR_D1_H1?60:(g_pair==PAIR_NOISE || (InpExit!=EXIT_METHOD && IsDayPair())?120:(g_pair==PAIR_ASIA || g_pair==PAIR_PREOPEN || g_pair==PAIR_FIX || g_pair==PAIR_SMC?45:21)));
+   int days=(g_pair==PAIR_D1_H1?60:(g_pair==PAIR_NOISE || (InpExit!=EXIT_METHOD && IsDayPair())?120:(g_pair==PAIR_ASIA || g_pair==PAIR_PREOPEN || g_pair==PAIR_FIX || g_pair==PAIR_SMC || g_pair==PAIR_ICT_10H?45:21)));
    int mb=(int)TerminalInfoInteger(TERMINAL_MAXBARS);
    if(mb>0) days=(int)MathMin(days,MathMax(14.0,0.9*mb*g_tfSec/86400.0*1.4));   // 1,4: năm ngày giao dịch trong bảy ngày
    return(days);
@@ -3701,6 +3770,7 @@ int OnInit()
    if(g_pair==PAIR_SMC && !SmcInputs()) return(INIT_PARAMETERS_INCORRECT);
    if(InpKellyFrac<=0 || InpKellyFrac>1.5 || InpKellyMaxPct<=0 || InpKellyMaxPct>5) { Print("InpKellyFrac phai trong khoang 0-1.5, InpKellyMaxPct trong khoang 0-5"); return(INIT_PARAMETERS_INCORRECT); }
    Print("Mo hinh: ",PairName(),", magic ",IntegerToString(g_magic),", ",ExitName());
+   if(InpPair==PAIR_AUTO && NameHas("USDJPY")) Print("Luu y: AUTO tren USDJPY la mo hinh PHA VUNG A. Muon chay gio chot Tokyo thi mo them bieu do USDJPY voi InpPair = PAIR_FIX.");
    g_slRetry=0; g_closeRetry=0;
    if(InpTPMinR<=0 || InpTPAsia<0 || InpTPNoise<0 || InpTPPre<0 || InpTPIct<0 || InpTPFixBuy<0 || InpTPFixSell<0 || InpTPSmc1<0 || InpTPSmc3<0 || InpTPCrt<0)
      { Print("InpTPMinR phai > 0, cac muc TP khac phai >= 0"); return(INIT_PARAMETERS_INCORRECT); }
@@ -3845,7 +3915,8 @@ void AdoptPosition()
       s.sl=StringToDouble(p[21]);
       s.risk=MathAbs(s.entry-s.sl);
       if(ts>0) s.riskMoney=s.lot*s.risk/ts*tv;
-      if(k>27 && StringToDouble(p[27])>0) s.riskMoney=StringToDouble(p[27]);   // đúng số đã ghi lúc vào lệnh
+      double lot0=StringToDouble(p[23]);
+      if(k>27 && StringToDouble(p[27])>0) s.riskMoney=StringToDouble(p[27])*(lot0>0?s.lot/lot0:1.0);   // đúng số đã ghi lúc vào lệnh
       LeanRead(s,p);
       break;
      }
