@@ -2,6 +2,48 @@
 
 R là số tiền rủi ro của một lệnh. Kết quả đã trừ spread và trượt giá giả định, chưa trừ commission.
 
+## v5.30 (27/12/2026)
+
+Thêm
+- Mọi lệnh gửi lên sàn đều có TP, lấy theo mốc của chính phương pháp:
+
+| Mô hình | TP | Input |
+|---|---|---|
+| Phá vùng Á, SMC thiết lập 2 | 6 lần độ rộng vùng Á, từ biên bị phá | `InpTPAsia` |
+| Vùng nhiễu | 0,6 biên độ ngày từ entry (2R) | `InpTPNoise` |
+| Trước giờ mở cửa | 7 lần độ rộng vùng, từ biên bị phá | `InpTPPre` |
+| ICT 10h | Giữa biên độ ngày trước (cũ: 2R) | `InpTPIct` |
+| Giờ chốt Tokyo | Mua: đáy phiên + 1,5 biên độ ngày. Bán: đỉnh phiên - 1 biên độ ngày | `InpTPFixBuy`, `InpTPFixSell` |
+| SMC thiết lập 1 | Đỉnh/đáy ngày trước ở phía đối diện | `InpTPSmc1` |
+| SMC thiết lập 3 | 2 biên độ ngày từ đáy/đỉnh phiên | `InpTPSmc3` |
+| CRT+ABS (ảo) | Phía đối diện của nến 1 | `InpTPCrt` |
+
+- TP không gần hơn `InpTPMinR` (1R). Nhật ký ghi rõ mốc và RR. Vị thế thiếu TP (sàn từ chối, hoặc mở bằng bản cũ) được đặt bổ sung.
+- Input `InpPreSL`, `InpPreBE_R` cho mô hình trước giờ mở cửa.
+
+Đổi
+- Trước giờ mở cửa: SL 0,3 biên độ ngày (cũ: phía đối diện của vùng), về entry ở 1R (cũ: 1,5R). t-stat 3,7 lên 4,6; nguồn Oanda 1,9 lên 3,1.
+- USDJPY giờ chốt, lệnh mua: `InpFixBuySL` 0,30 lên 0,50. t-stat cả mô hình 6,9 lên 7,7.
+- Số đo ban đầu cho Kelly cập nhật theo bản này.
+- Vùng nhiễu nạp 120 ngày lịch sử thay vì 45, để đủ 14 mẫu ở mỗi mốc khi dữ liệu thiếu nến.
+
+Bỏ
+- `InpAsiaTP_R`, thay bằng `InpTPAsia`.
+
+Kết quả mô phỏng 2010-11/2026, 10 biểu đồ
+- 5% số lệnh chạm TP. 164R mỗi năm (v5.20: 170R), t-stat 9,1 lên 9,6, sụt lớn nhất 65R còn 62R, chuỗi thua dài nhất 18 còn 14.
+- Riêng việc thêm TP: 170R thành 168R mỗi năm. Phần cải thiện chính đến từ hai thay đổi SL.
+- Kelly, vốn 10.000 USD: lãi giữa mỗi năm +34% lên +40%, sụt vốn mức 95% 8,8% còn 8,2%.
+
+Đã thử và loại
+- TP gần (1 lần vùng, 1R...): tỷ lệ thắng 44% lên 49% nhưng chỉ còn 83R mỗi năm.
+- Cặp SL và TP tốt nhất của 2010-2018 trong 33.957 cách: 11 trên 12 mô hình kém bản 5.30 ở 2019-2026.
+- TP ở đỉnh/đáy cũ gần nhất (thanh khoản) cho phá vùng Á và trước giờ mở cửa.
+- EURUSD: SMC có TP vẫn -0,13R trên 3.076 lệnh.
+
+Tương thích
+- Đặt mọi `InpTP...` = 0, `InpPreSL = 0`, `InpPreBE_R = 1.5`, `InpFixBuySL = 0.3` thì 12 lần chạy cho nhật ký kết quả giống hệt v5.20 (ICT 10h so với TP tắt).
+
 ## v5.20 (27/12/2026)
 
 Thêm

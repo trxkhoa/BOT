@@ -27,6 +27,7 @@ SMC="InpPair=11 contract=1"
 ./bot out/sample_m1.csv sym=NAS100 $SMC out=out/smc_n_restart restart=997 live=1 InpServerTZ=1 $OPT
 ./bot out/sample_m1.csv sym=US500 $SMC out=out/smc_s $OPT
 ./bot out/sample_m1.csv sym=EURUSD contract=1 out=out/smc_e $OPT
+./bot out/sample.csv sym=XAUUSD out=out/notp InpTPAsia=0 $OPT   # tắt TP để so với bản cũ
 ok() { echo "ĐẠT  $1"; }; bad() { echo "LỖI  $1"; exit 1; }
 n() { grep -c "$2" "$1" || true; }
 [ "$(n out/xau.csv '^KETQUA')" -gt 100 ] && ok "có lệnh phá vùng Á" || bad "không có lệnh phá vùng Á"
@@ -56,3 +57,5 @@ r() { grep '^KETQUA' $1 | cut -d';' -f2,3,5,6,7,10 | sort; }
 [ "$(r out/smc_$k.csv | md5sum)" = "$(r out/smc_${k}_restart.csv | md5sum)" ] && paste -d';' <(grep '^KETQUA' out/smc_$k.csv | sort | cut -d';' -f4) <(grep '^KETQUA' out/smc_${k}_restart.csv | sort | cut -d';' -f4) | awk -F';' '{d=$1-$2; if(d*d>0.000005) x=1} END{exit x}' && ok "SMC ($k): tắt mở giữa chừng cho cùng kết quả" || bad "SMC ($k): tắt mở làm đổi kết quả"
 done
 python3 check_labels.py out/*.csv && ok "mọi lệnh có nhãn SMC hoặc ICT" || bad "có lệnh thiếu nhãn"
+python3 check_tp.py out/*.csv && ok "mọi lệnh thật có TP đúng phía, không gần hơn 1R" || bad "có lệnh thiếu TP"
+[ "$(grep '^KETQUA' out/notp.csv | grep -c ';TP;')" -eq 0 ] && [ "$(n out/notp.csv '^KETQUA')" -gt 100 ] && ok "tắt được TP để so với bản cũ" || bad "InpTPAsia = 0 mà vẫn chạm TP"

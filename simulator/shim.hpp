@@ -87,6 +87,7 @@ enum{POSITION_SYMBOL,POSITION_MAGIC,POSITION_IDENTIFIER,POSITION_PRICE_OPEN,POSI
 enum{ORDER_SYMBOL,ORDER_MAGIC};
 extern long g_magic;
 inline int PositionsTotal(){return S.pos;} inline ulong PositionGetTicket(int){return S.pos?S.pid:0;}
+static bool PositionSelectByTicket(ulong t){ return S.pos && (long long)t==(long long)PositionGetTicket(0); }
 inline string PositionGetString(int){return _Symbol;}
 inline long PositionGetInteger(int p){switch(p){case POSITION_MAGIC:return g_magic;case POSITION_IDENTIFIER:case POSITION_TICKET:return S.pid;case POSITION_TYPE:return S.pdir>0?0:1;case POSITION_TIME:return S.ptime.v;}return 0;}
 inline double PositionGetDouble(int p){switch(p){case POSITION_PRICE_OPEN:return S.pent;case POSITION_PRICE_CURRENT:return S.pdir>0?S.bid:S.ask;case POSITION_TP:return S.ptp;case POSITION_SL:return S.psl;case POSITION_VOLUME:return S.pvol;}return 0;}

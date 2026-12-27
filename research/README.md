@@ -29,3 +29,8 @@ Lưu lại để biết từng con số được đo thế nào. Các script Pyt
 | `v52/cmpx.py` | So lệnh của bot với bản nghiên cứu |
 | `v52/lean.py` | Chấm 5 điều kiện SMC và 5 điều kiện ICT cho từng lệnh cũ |
 | `v52/final9.py`, `v52/kel9.py`, `v52/propX9.cpp`, `v52/prop9.py` | Gộp biểu đồ, Kelly, thi quỹ v5.20 |
+| `v53/tpx.cpp`, `v53/T.py`, `v53/M.py` | Phát lại từng lệnh trên nến M1 với mọi cặp SL, TP và cách dời SL (v5.30) |
+| `v53/A.py` đến `v53/D.py`, `v53/near.py` | Xếp hạng, so giữa các thị trường, chọn trên 2010-2018 rồi thử trên 2019-2026 |
+| `v53/cmp53.py`, `v53/ext.py` | So v5.20 với v5.30, nguồn Oanda, phí gấp đôi, giá ngẫu nhiên, khởi động lại |
+| `v53/run53.sh`, `v53/extra53.sh`, `v53/reg53.sh` | Các lệnh chạy bot: 10 biểu đồ, phép thử phụ, đối chiếu với bản cũ |
+| `v53/final10.py`, `v53/var53.py`, `v53/kel10.py`, `v53/propX10.cpp`, `v53/prop10.py` | Gộp biểu đồ, TP gần/vừa/xa, Kelly, thi quỹ v5.30 |
